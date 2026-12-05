@@ -1,0 +1,122 @@
+{
+ "A Workload-Derived Contract for Reconfigurable Rack-Scale AI/HPC Fabrics": {
+  "venue": "SC26 Workshops (SC26-W)",
+  "year": "2026"
+ },
+ "AIPerf: Meta's Performance Modeling and HW/SW Co-design Framework for Datacenter-Scale LLM Training": {
+  "venue": "MICRO 2026 (59th IEEE/ACM International Symposium on Microarchitecture)",
+  "year": "2026"
+ },
+ "Breaking Temporal Symmetry in Collective Communication Algorithms": {
+  "venue": "ACM HotNets 2026 (25th Workshop on Hot Topics in Networks)",
+  "year": "2026"
+ },
+ "CaMFuzz: Testing Distributed Training Frameworks via Abundant Configuration–Model Interactions": {
+  "venue": "EuroSys 2027",
+  "year": "2027"
+ },
+ "Characterizing and Auto-Tuning 175B-Parameter LLM Training on Intel Data Center GPU Max 1550 Accelerators": {
+  "venue": "SC26 Workshops (SC26-W)",
+  "year": "2026"
+ },
+ "CoreFlow: Context-Centric Resource Management for LLM-Based Agentic Workflows": {
+  "venue": "SC26 (International Conference for High Performance Computing, Networking, Storage and Analysis)",
+  "year": "2026"
+ },
+ "Efficient Serving for Agentic LLM Workflows via Micro-Task-Level Parallelism": {
+  "venue": "SC26 (International Conference for High Performance Computing, Networking, Storage and Analysis)",
+  "year": "2026"
+ },
+ "Enabling Device-Initiated RDMA Communications in PTO-ISA on Ascend NPUs": {
+  "venue": "VISA Workshop 2026 (SC26 workshop)",
+  "year": "2026"
+ },
+ "End-to-End Power Management for a 160 MW AI Datacenter: From Planning to Runtime Optimization": {
+  "venue": "HPCA 2027",
+  "year": "2027"
+ },
+ "Enhancing Data Center Efficiency and Throughput by Co-Scheduling": {
+  "venue": "SC26 Workshops (SC26-W)",
+  "year": "2026"
+ },
+ "Exploring Distributed Training Architectures: From Foundational Machine Learning to Large Language Models": {
+  "venue": "个人主页综述 PDF（未标注发表出处）",
+  "year": "2026"
+ },
+ "FLoRA: LoRA Fine-Tuning for Language Models under Fully Homomorphic Encryption": {
+  "venue": "Cryptology ePrint Archive, Report 2026/3033",
+  "year": "2026"
+ },
+ "LASSI-EE: LLM-Based Automated Refactoring of Parallel Scientific Codes for Energy Efficiency": {
+  "venue": "SC26 Workshops (SC26-W)",
+  "year": "2026"
+ },
+ "Learning Cost-Efficient Autoscaling for Latency-Constrained Disaggregated LLM Serving": {
+  "venue": "NeurIPS 2026 (OpenReview)",
+  "year": "2026"
+ },
+ "Leveraging Containerization and Microservices for Flexible and Scalable Data Warehouse Infrastructure": {
+  "venue": "ResearchGate 上传稿（未标注发表出处）",
+  "year": "2026"
+ },
+ "LinkPass: Transparent RDMA Link Failover and Recovery for Collective Communication": {
+  "venue": "SC26 Workshops (SC26-W)",
+  "year": "2026"
+ },
+ "Long-Rollout Stability in AI Weather Models: A Quantitative Benchmark and Analysis": {
+  "venue": "NeurIPS 2026 (OpenReview)",
+  "year": "2026"
+ },
+ "Mobile edge computing for next-generation UAV services and operations": {
+  "venue": "Aalto 大学学位论文",
+  "year": "2026"
+ },
+ "Multilingual GPU Communication Libraries with LLVM Bitcode and CUDA LTOIR": {
+  "venue": "SC26 Workshops (SC26-W)",
+  "year": "2026"
+ },
+ "On Abstraction Trade-Offs in Data-Driven Performance Modeling of Multi-Tier Microservices": {
+  "venue": "慕尼黑工业大学（TUM）学位论文",
+  "year": "2026"
+ },
+ "Past the FLOPS Era: Memory-Bandwidth Disaggregation as a Design-Space Coordinate for LLM Accelerators": {
+  "venue": "SC26 Workshops (SC26-W)",
+  "year": "2026"
+ },
+ "Probe Less, Learn More: Characterizing and Correcting eBPF Instrumentation Overhead": {
+  "venue": "SC26 Workshops (SC26-W)",
+  "year": "2026"
+ },
+ "Revisiting homomorphic AES evaluation with Hybrid Byte-Bit Packing": {
+  "venue": "Cryptology ePrint Archive, Report 2026/2885",
+  "year": "2026"
+ },
+ "Slingshot as a First-Class Kubernetes Resource: Bare-Metal RDMA for Multi-Tenant AI": {
+  "venue": "SC26 Workshops (SC26-W)",
+  "year": "2026"
+ },
+ "Stateful LLM Guardrails without Surveillance via Anonymous Risk Token": {
+  "venue": "Cryptology ePrint Archive, Report 2026/3046",
+  "year": "2026"
+ },
+ "SwarmLoRA: Serverless Shared-Computation Disaggregation for Isolated, High-Throughput Multi-LoRA Serving": {
+  "venue": "SC26 (International Conference for High Performance Computing, Networking, Storage and Analysis)",
+  "year": "2026"
+ },
+ "TENURE: Residency Leases for Tiered LLM KV Caches": {
+  "venue": "ACM SoCC 2026 (Symposium on Cloud Computing)",
+  "year": "2026"
+ },
+ "TPage: Transparent Page Management for CXL-Based Tiered Memory Systems": {
+  "venue": "SC26 (International Conference for High Performance Computing, Networking, Storage and Analysis)",
+  "year": "2026"
+ },
+ "xRLHF: Efficient RLHF with Serverless Rollout Actors": {
+  "venue": "ACM SoCC 2026 (Symposium on Cloud Computing)",
+  "year": "2026"
+ },
+ "AAFLOW+: Stateful Operator Abstraction with Distributed KV Cache Orchestration for Multi-Agent Workflows": {
+  "venue": "SC26 Workshops (SC26-W)",
+  "year": "2026"
+ }
+}

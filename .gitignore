@@ -24,3 +24,11 @@ Thumbs.db
 desktop.ini
 *.tmp
 ~$*
+
+# 学术动态周报：邮件原文与抓取中间产物（可从 Gmail 重新生成，不入库）
+学术动态/_data/*
+!学术动态/_data/overrides.json
+
+# Python 缓存
+__pycache__/
+*.pyc
