@@ -18,9 +18,15 @@ def main():
     ps = json.load(open(os.path.join(day, "papers_final.json"), encoding="utf-8"))
     enr = json.load(open(os.path.join(day, "enrich.json"), encoding="utf-8"))
     src = {}
+    src_path = os.path.join(day, "sources.json")
+    srcs = json.load(open(src_path, encoding="utf-8")) if os.path.exists(src_path) else {}
     for p in ps:
         e = enr.get(norm(p["title"])) or {}
-        src[p["title"]] = (e.get("abstract") or p.get("snip") or "")
+        s = srcs.get(norm(p["title"])) or {}
+        text = s.get("abstract") or e.get("abstract") or p.get("snip") or ""
+        if s.get("intro"):
+            text += " " + s["intro"]
+        src[p["title"]] = text
 
     total = bad = 0
     warned = 0
@@ -28,12 +34,16 @@ def main():
         if not fname.endswith(".md") or fname.startswith("00"):
             continue
         blocks = re.split(r"\n(?=### )", open(os.path.join(out, fname), encoding="utf-8").read())[1:]
-        kw = para = 0
+        kw = para = boxes = legacy = 0
         lens, over, short, digs = [], [], [], []
         for b in blocks:
             total += 1
             title = b.split("\n")[0][4:].strip().rstrip("†").strip()
             parts = b.split("\n\n")
+            if "非常相关" in b and "一般相关" in b and "相关性弱" in b and "完全不相关" in b:
+                boxes += 1
+            if "高度相关" in b:
+                legacy += 1
             idx = [i for i, x in enumerate(parts) if x.startswith("**关键字**")]
             if idx:
                 kw += 1
@@ -57,11 +67,12 @@ def main():
                         if n not in text and n.replace(".", "") not in digits:
                             digs.append((n, title[:30]))
         st = "OK"
-        if len(blocks) != kw or len(blocks) != para or over or short:
+        if len(blocks) != kw or len(blocks) != para or len(blocks) != boxes or legacy or over or short:
             st = "FAIL"
             bad += 1
-        print(f"{fname}: blocks={len(blocks)} kw={kw} intro={para} len[{min(lens) if lens else 0}-{max(lens) if lens else 0}] "
-              f"over500={len(over)} short={len(short)} digit-warn={len(digs)} {st}")
+        print(f"{fname}: blocks={len(blocks)} kw={kw} intro={para} boxes={boxes} legacy={legacy} "
+              f"len[{min(lens) if lens else 0}-{max(lens) if lens else 0}] over500={len(over)} short={len(short)} "
+              f"digit-warn={len(digs)} {st}")
         if over or short:
             print("   ", over[:3], short[:3])
         if digs:

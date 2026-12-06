@@ -18,7 +18,17 @@ def main():
     ps = json.load(open(os.path.join(day, "papers_final.json"), encoding="utf-8"))
     enr = json.load(open(os.path.join(day, "enrich.json"), encoding="utf-8")) if os.path.exists(os.path.join(day, "enrich.json")) else {}
 
+    src_path = os.path.join(day, "sources.json")
+    srcs = json.load(open(src_path, encoding="utf-8")) if os.path.exists(src_path) else {}
+
     def text_of(p):
+        s = srcs.get(norm(p["title"])) or {}
+        if s.get("abstract"):
+            body = s["abstract"][:1800]
+            if s.get("intro"):
+                body += "\n\n[Introduction excerpt] " + s["intro"][:1200]
+                return body, "摘要+引言"
+            return body, "完整摘要"
         e = enr.get(norm(p["title"])) or {}
         if e.get("abstract"):
             return e["abstract"][:2000], "完整摘要"

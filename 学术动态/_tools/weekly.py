@@ -8,7 +8,7 @@ Writes D:/Academics/学术动态/<date>/00..04-*.md and papers_final.json under 
 Intros/keywords are added afterwards by an agent pass (see _tools/4b, 5, 6).
 """
 import argparse, datetime as dt, difflib, glob, html as htmllib, json, os, re, subprocess
-import sys, time, unicodedata, urllib.parse, urllib.request
+import sys, tempfile, time, unicodedata, urllib.parse, urllib.request
 from collections import Counter, OrderedDict
 
 H = os.path.expanduser("~/AppData/Local/hermes/bin/himalaya.exe")
@@ -266,7 +266,13 @@ def arxiv_batch(ids):
     return out
 
 
-def enrich(ps, day_dir):
+def enrich(ps, day_dir, fast=False):
+    """Populate per-paper provenance.
+
+    fast=True (default for the weekly job): only the arXiv API is called — one or two batched
+    requests — so arXiv ids/dates and abstracts stay accurate while everything else uses what
+    the alert email already carried. No per-paper OpenAlex/Crossref lookups.
+    """
     enr = {}
     arx_ids = []
     for p in ps:
@@ -275,7 +281,7 @@ def enrich(ps, day_dir):
         aid = re.search(r"arxiv\.org/(?:abs|pdf)/(\d{4}\.\d{4,5})", link)
         if aid:
             arx_ids.append(aid.group(1))
-        elif doi:
+        elif doi and not fast:
             r = openalex_doi(doi.group(1))
             if r:
                 enr[norm(p["title"])] = r
@@ -288,6 +294,9 @@ def enrich(ps, day_dir):
         aid = re.search(r"arxiv\.org/(?:abs|pdf)/(\d{4}\.\d{4,5})", p["link"])
         if aid and aid.group(1) in arx:
             enr[k] = arx[aid.group(1)]
+            continue
+        if fast:
+            enr[k] = {"src": "none"}
             continue
         r = crossref_title(p["title"]) or openalex_title(p["title"])
         enr[k] = r or {"src": "none"}
@@ -304,6 +313,99 @@ def enrich(ps, day_dir):
 
 
 # ---------------------------------------------------------------- 5. render
+
+# ------------------------------------------------------------ 4b. sources (abstract + intro)
+def arxiv_search_title(title):
+    """Find a preprint for this exact title; returns (id, abstract) or (None, "")."""
+    q = urllib.parse.quote(f'ti:"{title}"')
+    try:
+        xml = get_text(f"https://export.arxiv.org/api/query?search_query={q}&max_results=3", timeout=30)
+    except Exception:
+        return None, ""
+    best, score = None, 0.0
+    for m in re.finditer(r"<entry>(.*?)</entry>", xml, re.S):
+        e = m.group(1)
+        aid = re.search(r"<id>https?://arxiv.org/abs/([^<]+)</id>", e)
+        ti = re.search(r"<title>(.*?)</title>", e, re.S)
+        sm = re.search(r"<summary>(.*?)</summary>", e, re.S)
+        if not (aid and ti and sm):
+            continue
+        got = normsp(htmllib.unescape(ti.group(1))).lower()
+        want = normsp(title).lower()
+        r = difflib.SequenceMatcher(None, got, want).ratio()
+        if r > score:
+            best, score = (re.sub(r"v\d+$", "", aid.group(1)), normsp(htmllib.unescape(sm.group(1)))), r
+    return best if best and score > 0.9 else (None, "")
+
+
+def pdf_intro(arxiv_id, chars=1200):
+    """Download one arXiv PDF, extract the Introduction opening, delete the file."""
+    tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
+    tmp.close()
+    try:
+        urllib.request.urlretrieve(f"https://arxiv.org/pdf/{arxiv_id}", tmp.name)
+        txt = subprocess.run(["pdftotext", "-f", "1", "-l", "4", "-layout", tmp.name, "-"],
+                             capture_output=True).stdout.decode("utf-8", "ignore")
+        m = re.search(r"(?im)^\s*(?:\d+\.?|[IVX]+\.?)\s*introduction\s*$", txt)
+        seg = txt[m.end():] if m else txt
+        return normsp(seg)[:chars]
+    except Exception:
+        return ""
+    finally:
+        try:
+            os.remove(tmp.name)
+        except OSError:
+            pass
+
+
+def build_sources(ps, day_dir, enr, with_intro=True):
+    """Collect abstract (+ introduction opening for conf/arXiv) per paper."""
+    cache_path = os.path.join(day_dir, "sources.json")
+    cache = json.load(open(cache_path, encoding="utf-8")) if os.path.exists(cache_path) else {}
+    out = {}
+    jobs = {}
+    for p in ps:
+        if p["cat"] not in ("conf", "arxiv"):
+            continue
+        k = norm(p["title"])
+        if k in cache and cache[k].get("abstract"):
+            out[k] = cache[k]
+            continue
+        e = enr.get(k) or {}
+        abstract = e.get("abstract") or ""
+        aid = e.get("arxiv") or None
+        m = re.search(r"arxiv\.org/(?:abs|pdf)/(\d{4}\.\d{4,5})", p["link"])
+        if m:
+            aid = m.group(1)
+        if p["cat"] == "conf" and not abstract:
+            aid2, abs2 = arxiv_search_title(p["title"])
+            time.sleep(0.4)
+            if abs2:
+                aid, abstract = aid or aid2, abs2
+        out[k] = {"abstract": abstract, "intro": "", "arxiv": aid, "src": "arxiv" if abstract else ""}
+        if with_intro and aid:
+            jobs[k] = aid
+
+    if jobs:
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            futs = {ex.submit(pdf_intro, aid): (k, aid) for k, aid in jobs.items()}
+            for f in as_completed(futs):
+                k, aid = futs[f]
+                try:
+                    out[k]["intro"] = f.result()
+                except Exception:
+                    out[k]["intro"] = ""
+        for k, aid in jobs.items():
+            out[k]["arxid"] = aid
+
+    json.dump(out, open(cache_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    got_abs = sum(1 for v in out.values() if v.get("abstract"))
+    got_intro = sum(1 for v in out.values() if v.get("intro"))
+    print(f"  sources: {len(out)} papers, abstract {got_abs}, intro {got_intro}")
+    return out
+
+
 def build_meta(ps, enr):
     ovr_path = os.path.join(DATA_ROOT, "overrides.json")
     ovr = json.load(open(ovr_path, encoding="utf-8")) if os.path.exists(ovr_path) else {}
@@ -329,7 +431,8 @@ def build_meta(ps, enr):
                     vol += f":{e['page']}"
             bits = [b for b in [name or p.get("venue"), vol, year] if b]
             p["vfinal"] = "，".join(bits) if bits else (p.get("venue") or "未标注")
-        p["doi"] = e.get("doi") if (o or e.get("src") != "arxiv") else None
+        link_doi = re.search(r"(10\.\d{4,9}/[^\s?#&]+)", p["link"])
+        p["doi"] = e.get("doi") or (link_doi.group(1) if link_doi and e.get("src") != "arxiv" else None)
         if p.get("doi") and isinstance(p["doi"], str) and p["doi"].startswith("https://doi.org/"):
             p["doi"] = p["doi"].replace("https://doi.org/", "")
 
@@ -480,6 +583,8 @@ def main():
     ap.add_argument("--since", default=None, help="YYYY-MM-DD lower bound for the mail search")
     ap.add_argument("--mail-days", type=int, default=7)
     ap.add_argument("--out", default=None, help="override output folder name under the library root")
+    ap.add_argument("--full", action="store_true", help="full DOI/OpenAlex/Crossref provenance lookup (slow); default is fast")
+    ap.add_argument("--no-intro", action="store_true", help="skip PDF download/intro extraction (abstracts only)")
     args = ap.parse_args()
     try:
         date = dt.date.fromisoformat(args.date)
@@ -497,7 +602,9 @@ def main():
     print("[3/5] classify")
     classify(ps)
     print("[4/5] enrich")
-    enr = enrich(ps, day_dir)
+    enr = enrich(ps, day_dir, fast=not args.full)
+    print("[4b/5] sources (abstract + intro)")
+    build_sources(ps, day_dir, enr, with_intro=not args.no_intro)
     print("[5/5] render")
     build_meta(ps, enr)
     window = f"{since} ~ {args.date}"

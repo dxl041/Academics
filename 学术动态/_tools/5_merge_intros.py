@@ -29,10 +29,13 @@ def main():
     full = {k for k, v in enr.items() if v.get("abstract")}
 
     intros = {}
-    for f in glob.glob(os.path.join(day, "intro_out", "*.json")):
+    for f in sorted(glob.glob(os.path.join(day, "intro_out", "*.json"))):
         try:
             for e in json.load(open(f, encoding="utf-8")):
                 if e.get("title") and e.get("intro"):
+                    kw = e.get("keywords")
+                    if isinstance(kw, str):
+                        e["keywords"] = [x.strip() for x in re.split(r"[、,，;；/|]", kw) if x.strip()]
                     intros[e["title"].strip()] = e
         except Exception as exc:
             print("skip", f, exc)
