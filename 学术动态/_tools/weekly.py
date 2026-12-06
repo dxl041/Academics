@@ -506,25 +506,6 @@ def render(ps, day_dir, out_dir, window):
         lines += [fmt(p), ""]
     open(os.path.join(out_dir, "02-arXiv论文.md"), "w", encoding="utf-8").write("\n".join(lines))
 
-    jg = OrderedDict()
-    for p in sorted(jour, key=lambda x: (x["vfinal"] or "zzz").lower()):
-        jg.setdefault(re.sub(r"，.*$", "", p["vfinal"]) or "（期刊名未标注）", []).append(p)
-    lines = ["# 期刊论文（本周谷歌学术推送去重后）", "", f"共 {len(jour)} 篇。期刊名、卷期、年份已按 DOI / Crossref / OpenAlex 补全。", ""]
-    for j, items in jg.items():
-        lines += [f"## {j}（{len(items)} 篇）", ""]
-        for p in items:
-            lines += [fmt(p), ""]
-    open(os.path.join(out_dir, "03-期刊论文.md"), "w", encoding="utf-8").write("\n".join(lines))
-
-    lines = ["# 其他条目与疑似误报", "", "## 一、预印本 / 专利 / 学位论文等（venue 无法归入三类）", ""]
-    for p in sorted(other_real, key=lambda x: x["title"].lower()):
-        lines += [fmt(p), ""]
-    lines += ["## 二、疑似同名作者误报（环境、经济、气候等非本领域）", "",
-              "这些条目来自相同学者姓名快讯，但主题与网络/系统无关，单独列此，不计入上面三类。", ""]
-    for p in sorted(noise, key=lambda x: x["title"].lower()):
-        lines.append(f"- {p['title']} — {p['vfinal']}")
-    open(os.path.join(out_dir, "04-其他与疑似误报.md"), "w", encoding="utf-8").write("\n".join(lines))
-
     topics = Counter()
     for p in [x for x in ps if not x["noise"]]:
         for t, rx in TOPICS.items():
@@ -533,10 +514,10 @@ def render(ps, day_dir, out_dir, window):
     hot = sorted([p for p in ps if not p["noise"]], key=lambda x: (-len(x["alerts"]), x["title"]))[:8]
     lines = [f"# 学术动态周报 {window}", "",
              f"- 条目：{len(ps)} 篇（已按标题去重），来自 {len({a for p in ps for a in p['alerts']})} 个关注学者/快讯源。",
-             f"- 分类：会议 {len(conf)} · arXiv {len(arx)} · 期刊 {len(jour)} · 其他 {len(other_real)} · 疑似误报 {len(noise)}。", "",
+             f"- 分类：会议 {len(conf)} · arXiv {len(arx)} · 其他 {len(other_real)} · 疑似误报 {len(noise)}；期刊 {len(jour)} 篇已按你的要求过滤。", "",
              "## 文件索引", "",
              "- `01-会议论文.md` — 按会议分组", "- `02-arXiv论文.md` — 按提交日期倒序",
-             "- `03-期刊论文.md` — 按期刊分组", "- `04-其他与疑似误报.md` — 专利/学位论文等 + 同名作者误报", "",
+             "- `03-高相关论文.md` — 你标注为（或据此重分类为）非常相关/一般相关的论文，勾选后生成", "",
              "## 主题分布（已剔除误报）", ""]
     for t, n in topics.most_common():
         lines.append(f"- {t}：{n} 篇")

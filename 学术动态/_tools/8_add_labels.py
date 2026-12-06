@@ -58,7 +58,7 @@ def main():
     a = ap.parse_args()
     out = os.path.join(ROOT, a.date)
     for fname in sorted(os.listdir(out)):
-        if not fname.endswith(".md") or fname.startswith("00"):
+        if fname not in ("01-会议论文.md", "02-arXiv论文.md"):
             continue
         path = os.path.join(out, fname)
         text = open(path, encoding="utf-8").read()

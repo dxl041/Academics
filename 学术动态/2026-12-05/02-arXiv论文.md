@@ -3,7 +3,6 @@
 共 89 篇。已按 arXiv API 补全编号与 v1 提交日期，按提交日期倒序。
 
 每篇给出关键字与简介（≤500 字，依据 arXiv 摘要整理）。
-
 ### Where the Savings Go: The Limits of Hiding Cross-Tenant Cache Hits in LLM Serving
 - 作者：B Sun, C Xiao
 - 来源：arXiv:2611.20291，提交 2026-11-15
@@ -17,7 +16,7 @@ LLM 服务引擎会缓存 prompt 前缀，命中即跳过计算、返回更快�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### When Shards Fly: Cross-Tensor In-Flight Conversion for Low-Latency, Low-Memory Weight Updates in Disaggregated RL
@@ -34,7 +33,7 @@ LLM 服务引擎会缓存 prompt 前缀，命中即跳过计算、返回更快�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### When Cache Pressure Becomes a Trap: Metastability in Agent Serving
 - 作者：C Lu, B Zhou, Y Lin, D Ustiugov
@@ -48,7 +47,7 @@ LLM 服务引擎会缓存 prompt 前缀，命中即跳过计算、返回更快�
 LLM 智能体反复把不断增长的对话发给模型，前缀复用因此成为高效服务的核心。文章表明，一次短暂的流量高峰就足以破坏这种复用，在 prefill 与 decode 分离的引擎中触发亚稳态失效：即使请求到达率回落到引擎此前能承受的水平，服务质量依然退化。在 SGLang 上，十分钟高峰使随后一小时的 goodput 下降约 88%，移除残留的突发会话后服务几分钟内恢复。维持该状态的机制是会话数与缓存之间的反馈：变慢的调用延长会话寿命、放大其聚合上下文即工作集，由此产生的缓存缺失带来更多重算，又进一步推迟会话离开。流体模型给出了这一反馈成立所需的资源条件，并解释缓存容量、工具耗时与基础负载如何影响脆弱程度，在 36 个模拟部署中标出了全部 17 个缓存优先案例。据此构建的 Basin 为每个会话设定固定优先级，按自适应准入预算预留其预测峰值上下文，用空闲的解码显存扩展缓存，并主动削减超额需求。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -64,7 +63,7 @@ LLM 智能体反复把不断增长的对话发给模型，前缀复用因此成�
 LLM 智能体把模型放进循环，反复调用模型并通过工具与环境交互，多个智能体又共享同一推理基础设施。这种共享带来跨层资源争用，使不同智能体严重且不均衡地变慢。现有智能体服务系统主要优化吞吐与时延，对并发智能体之间的公平关注有限；既有公平研究以 token 与请求为粒度，难以刻画一个智能体在连续多次调用中累积的延迟和有状态的资源依赖，干扰又同时出现在请求路由、运行时调度与硬件资源三个层面，端到端地定义并优化智能体级公平并不容易。为此提出跨层框架：以相对单独执行时的 slowdown 作为公平度量，为执行需求差异很大的智能体建立理论基础，并实证归因不公平来源，发现面向性能的策略常导致排队延迟被拉长。所设计的 Duru 持续监测每个智能体的 slowdown，用该信号指导路由器与运行时的准入和调度，并以准入例外缓解饥饿、以 slowdown 驱动的自动扩缩容满足 SLO。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -81,7 +80,7 @@ LLM 智能体把模型放进循环，反复调用模型并通过工具与环境�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### The Storage View Of KV Cache: Characterizing Cache Behavior Across LLM Workloads
@@ -96,7 +95,7 @@ LLM 智能体把模型放进循环，反复调用模型并通过工具与环境�
 LLM 服务正把 KV 缓存从显存扩展到主机 DRAM、SSD 与远端存储，但这些存储仍主要由 LRU、固定 TTL 之类与负载无关的策略管理。作者问：存储要在异构负载间做保留、回收与放置决策，需要怎样的执行上下文。他们在块粒度上刻画 11 条生产与公开 trace 中 KV 缓存的重用、生命周期与占用，覆盖对话、API 服务、RAG、编码智能体、工具型智能体与多谱系工作流。结果显示 KV 状态有两种反复出现的形式：单会话状态在一次执行内被重用，随会话加深而增长、在并发会话间累积；多会话状态跨同一负载的会话复现，寿命超出单次会话，覆盖热前缀与大量低频长尾。负载标识、会话标识与会话完成这三个通用信号即可暴露大部分所需结构。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -113,7 +112,7 @@ LLM 服务正把 KV 缓存从显存扩展到主机 DRAM、SSD 与远端存储，
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Teaching How to Reason, Beyond What to Answer: Evidence-Faithful On-Policy Distillation for streaming video understanding
@@ -129,7 +128,7 @@ LLM 服务正把 KV 缓存从显存扩展到主机 DRAM、SSD 与远端存储，
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### TAILROLL: Tail-Aware Rollout Acceleration for RL-Based LLM Post-Training
 - 作者：N Gholipour, M Assuncao, T Yu, G Singh, R Buyya…
@@ -144,7 +143,7 @@ LLM 服务正把 KV 缓存从显存扩展到主机 DRAM、SSD 与远端存储，
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Starscream: Reimagining LLM Sharding on AMD Instinct GPUs with GPU Partitioning
@@ -160,7 +159,7 @@ GPU 为满足算力需求越做越大，非均匀访存特征愈发明显；chip
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Spot Markets for AI Inference: Dynamic Capacity Allocation and Pricing on a Shared Accelerator Fleet
@@ -176,7 +175,7 @@ GPU 为满足算力需求越做越大，非均匀访存特征愈发明显；chip
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### SpecOPD: Branch-Parallel On-Policy Distillation for Speculative Decoding
@@ -192,7 +191,7 @@ GPU 为满足算力需求越做越大，非均匀访存特征愈发明显；chip
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### SLED: Sensor SLicing from Edge to Datacenter
@@ -209,7 +208,7 @@ GPU 为满足算力需求越做越大，非均匀访存特征愈发明显；chip
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### ServeCast: Predicting LLM Serving Throughput and Latency Across Models from Microbenchmarks
 - 作者：E Incerto, L Yang, Y Sun, M Tribastone
@@ -224,7 +223,7 @@ GPU 为满足算力需求越做越大，非均匀访存特征愈发明显；chip
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Scheduling Data to Compute: Hierarchical Data Pipelining for LLM Training on AMD GPUs
@@ -239,7 +238,7 @@ GPU 为满足算力需求越做越大，非均匀访存特征愈发明显；chip
 模型规模指数增长使训练算力极为庞大，计算单元所需数据却未必就绪，可能还在慢速内存或另一块 GPU 上，芯片等待时昂贵算力空转，利用率小幅下降即转化为可观成本；GPU 利用率偏低的成因包括硬件故障、功耗约束与数据搬运开销，后者随规模扩大愈发显著。工作把等待当作首要瓶颈，围绕显式数据搬运的硬件特性编排：Tensor Data Mover 把张量从高带宽内存搬入片上内存，转置加载指令在入片时重排成计算所需布局，System DMA 与 Remote DMA 分别经 scale-up 与 scale-out 网络在 GPU 间传输，使数据以稳定流水供给计算单元。内核层实测 TDM 与转置加载平均加速 1.88 倍与 1.19 倍。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -256,7 +255,7 @@ LLM 服务商需要把资源消耗归因到单个请求以便计费。但请求�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Scaling Architectural Simulation to Giga Instructions Per Second
@@ -272,7 +271,7 @@ LLM 服务商需要把资源消耗归因到单个请求以便计费。但请求�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Rose: Efficient Embodied RL through Graph Optimization and GPU Compute Resource Control
 - 作者：W Zeng, K Hong, X Fu, Z Huang, Z Wang, Z Zhu…
@@ -287,7 +286,7 @@ LLM 服务商需要把资源消耗归因到单个请求以便计费。但请求�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### ROCm InferaSim: Cut LLM Serving Trial Costs and Deploy the Best Configuration
 - 作者：A Raina, Y Fu, Z Jiejing, P Razaghi, S Patel, R Gupta…
@@ -302,7 +301,7 @@ LLM 服务商需要把资源消耗归因到单个请求以便计费。但请求�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Rimuru: Unified Memory Management for Modern LLM Serving via Elastic Expert Offloading
@@ -318,7 +317,7 @@ LLM 服务商需要把资源消耗归因到单个请求以便计费。但请求�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Rethinking KV Cache Eviction for Agentic LLM Serving
@@ -333,7 +332,7 @@ LLM 服务商需要把资源消耗归因到单个请求以便计费。但请求�
 KV 缓存给服务系统带来很大显存压力，容量不足时需驱逐。现有机制通常从缓存序列两端驱逐以保住跨请求的前缀共享，但智能体负载会在连续多轮中反复复用很长的历史；而重算序列末尾附近 token 的 KV 比靠前的贵得多，其注意力计算涉及更长历史。Penelope 保留共享前缀，改从剩余历史的开头驱逐、留住缓存的后缀，并协同设计驱逐策略、KV 重算与 GPU-CPU 统一缓存管理：返回的请求直接复用留在 GPU 或 CPU 内存中的 KV，只重算缺失片段。它在 SGLang 中实现，用真实智能体 trace 在三种 Qwen3 规模上评估，仅用 GPU 缓存时首 token 平均时间最多降低 60%、作业完成时间最多降低 37%。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -350,7 +349,7 @@ KV 缓存给服务系统带来很大显存压力，容量不足时需驱逐。�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Relieving Hotspot Congestion in Large-Scale Low Earth Orbit Satellite Networks via Distributed Dual-Timescale Traffic Splitting
@@ -367,7 +366,7 @@ KV 缓存给服务系统带来很大显存压力，容量不足时需驱逐。�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Qubrio: High-Performance Quantum Compilation via Multi-Agent LLM Collaboration
 - 作者：J Ruan, Z Cui, Z Hu, Z Yu, X Fang, Y Guan, J Ludmir…
@@ -383,7 +382,7 @@ KV 缓存给服务系统带来很大显存压力，容量不足时需驱逐。�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Quantum Switches Under Congestion: Stabilization, Scheduling, and Performance
 - 作者：J Vecino-Peñas, M Fernández-Veiga…
@@ -399,7 +398,7 @@ KV 缓存给服务系统带来很大显存压力，容量不足时需驱逐。�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Quantizing Diffusion LLMs under Parallel Decoding: Commitment Risk and the Parallelism Tax
 - 作者：H Xu, M Zhao, P Chen, T Chen
@@ -415,7 +414,7 @@ KV 缓存给服务系统带来很大显存压力，容量不足时需驱逐。�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Quantization for Action, Execution for Deployment: Joint Precision and Execution Selection for World Action Models
 - 作者：T Li, X He, X Geng, L Zhang, MM Cheng, Y Liu
@@ -430,7 +429,7 @@ KV 缓存给服务系统带来很大显存压力，容量不足时需驱逐。�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Provisioning Networks for AI Supercomputers: A Trace-Driven Study of Performance Sensitivity at Unprecedented Scale
 - 作者：T Bonato, A Rastegari, D De Sensi, T Schneider…
@@ -445,7 +444,7 @@ AI 负载运行在超算上，使互连网络的性能成为首要设计约束�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Presage: Server-Aware Configuration and Predictive Scheduling for LLM Agent Serving
@@ -461,7 +460,7 @@ AI 负载运行在超算上，使互连网络的性能成为首要设计约束�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### PipeAxes: Decoupling Compute and Communication Granularities for Pipeline-Parallel LLM Serving
@@ -477,7 +476,7 @@ AI 负载运行在超算上，使互连网络的性能成为首要设计约束�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Pacemaker: Keeping Training Fed in Long-Horizon Agentic RL via Progress-Driven Training-Rollout Co-Orchestration
@@ -493,7 +492,7 @@ AI 负载运行在超算上，使互连网络的性能成为首要设计约束�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### On the Importance of Hidden-State Refinement in Masked Diffusion Language Models
@@ -509,7 +508,7 @@ AI 负载运行在超算上，使互连网络的性能成为首要设计约束�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Omakase: Execution Congestion Control through Conflict-Graph Integration in Multi-Proposer Blockchain
 - 作者：D Kang, R Neiheiser, A Sonnino, EK Kogias…
@@ -525,7 +524,7 @@ AI 负载运行在超算上，使互连网络的性能成为首要设计约束�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Occamy: A Semi-Oblivious Reconfigurable Datacenter Network
 - 作者：N Saran, K Chen, Y Shen, D Amir, T Wilson…
@@ -539,7 +538,7 @@ AI 负载运行在超算上，使互连网络的性能成为首要设计约束�
 云应用让数据中心流量指数增长，数万台服务器之间需要拍比特级连接，而交换芯片逼近摩尔定律极限，Clos 分组交换的成本与复杂度难以为继；光电路交换以可重构光路省去电交换环节，降低成本和功耗。难点在配置：按流或源目的对匹配细粒度需求的方案，面对云负载中不可预测的短时突发需要很长的控制回路；完全无需求感知的方案又要求全互联，抵消成本优势。Occamy 采取半无感知路线，把节点聚成大小可调的簇，只按簇间粗粒度需求调整节点级电路调度，在不频繁优化的情况下获得需求感知的拓扑；在传统云负载与一个 AI 训练负载上显著改善成本性能权衡，并用现有电路交换技术做出 FPGA 原型、评估了故障。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -555,7 +554,7 @@ AI 负载运行在超算上，使互连网络的性能成为首要设计约束�
 大模型参数无法留在片上缓存时，多路 CPU 的 prefill 吞吐受可持续 DRAM 带宽而非峰值浮点性能限制。标准 PyTorch 编译路径 TorchInductor 分配权重时不看 NUMA 拓扑，内存 bank 与计算核的亲和性被忽略，相当比例权重访问穿越插槽间互连，削减每个插槽带宽。NUMA-Torch 在编译器层让 TorchInductor 感知 NUMA：把每个插槽当作独立张量并行分区，透明地跨插槽切分权重，用 CPU 亲和性调度内核使线程池与内存分配留在本地。在 GPT-2、BERT 等模型上，双路 Haswell 的 prefill 最高加速 2.63 倍，四路 Haswell-EX 上 2.27 倍。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -573,7 +572,7 @@ AI 驱动的自动推理进展使大规模分布式搜索成为一类核心科�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### MTRDMA: Lightweight User-Space Control-Plane Isolation for Multi-Tenant RDMA
 - 作者：H Wang, P Huang, B Liang, L Wang, G Chen
@@ -586,7 +585,7 @@ AI 驱动的自动推理进展使大规模分布式搜索成为一类核心科�
 
 RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过内核，应用直接提交工作请求并敲响门铃寄存器；控制路径诸如队列对创建与内存区域注册则经由 uverbs 进入内核，而内核把这些命令当作不透明的直通，只记录某进程创建了一个队列对，却不知道它占用了多少网卡微架构资源。于是在托管多租户云中，控制面缺少资源隔离，一个吵闹租户就能耗尽共享的网卡缓存，使受害租户吞吐下降最多 96.4%。数据路径上的调度器不保护控制面资源，硬件方案又要求 FPGA 或 SmartNIC，而运营商部署的是商用 RNIC。MTRDMA 面向商用 RNIC 做轻量的用户态控制面隔离，可用于容器、沙箱进程等托管运行时：它在库层拦截控制面操作以施加层次化配额，同时保留零拷贝数据路径，用原子共享内存配额状态配合进程内缓存准入压低开销，用混合垃圾回收在数秒内回收孤儿配额，并以 rdma-cgroup 上限与账本内核对账限定并发现残余篡改。
 
-- [ ] 非常相关
+- [x] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
@@ -602,7 +601,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 现有智能体服务系统把每个 prompt 切成可复用的前缀和一块不透明的后缀，KV 缓存只在这个粗粒度上管理，前缀内部与后缀内部各成分被一视同仁。观察发现，prompt 的各个成分在两点上差别很大：哪些 LLM 调用会共享它的取值，以及这些取值能保持可复用多久，文章称之为 prompt 内部异构性。关键洞见是，在由带类型的 LLM 函数调用拼出 prompt 的框架里，这些成分恰好对应程序变量，于是编译器分析可以恢复它们的共享模式与生命周期。MORTIS 把这种分析与运行时观测结合成编译-服务协同设计：重排 prompt 成分以暴露更多前缀复用机会，并用预测出的复用关系与存活时间指导缓存的保留、驱逐与预取，使缓存空间优先留给真正会被复用的内容。在真实智能体负载上，它以 SGLang 为对比对象取得了明显的作业完成时间与吞吐改善。
 
-- [ ] 非常相关
+- [x] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
@@ -619,7 +618,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 数据中心部署规模不断扩大，给电力系统运行带来新挑战；而数据中心本身握有一批灵活资源，可用以减轻对电网的冲击，甚至反过来提供电网服务：不间断电源电池、制冷系统与可延迟负载可在不同时间尺度参与调节，较快尺度上由电池快速放电或临时调整计算功率提供频率支撑，较慢尺度上则靠负载调度做能量管理，例如把计算密集的训练任务推迟到能源更充裕或电价更有利的时段。文章建立了含多个数据中心的输电网线性仿射动态模型，把电网的机电暂态动态与数据中心的功率需求、计算积压显式地耦合在一起，并纳入电网感知的计算策略，用以刻画数据中心如何依据电网频率偏差与自身工作积压来调整计算功率。该框架提供了一种可处理的途径，用于研究多个数据中心与输电网之间的相互作用，并评估灵活计算在支撑电力系统稳定性方面的潜力。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -636,7 +635,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Mitigating Nested GTP Attacks: A Closed-Loop eBPF Defense for 5G and Beyond Networks
@@ -653,7 +652,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Mirage: Provable Defense Against LLM KV Cache Timing Side Channels with Topology-Aware Isolation
 - 作者：X Yan, T Zhang
@@ -668,7 +667,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Minimizing Optical Circuit Reconfigurations for Concurrent Collectives
@@ -683,7 +682,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 光电路交换能在 GPU 集群中提供高带宽的点对点电路，但每个光端口同一时刻只连一个对端，重新配置连接会打断正在进行的传输。大模型训练中，这些端口被许多通信域共享，每个域各跑一份集合通信实例，即一个 CCL kernel，且常常有多个 kernel 同时执行同一种集合通信。集合通信的每一步可能指向不同对端，于是按相同顺序推进的域可能每一步都需要一次重配置，重配置开销不断累积。文章提出 mega CCL kernel 来联合调度这些 kernel：当集合通信允许步骤重排时，让不同域在同一轮走不同的合法步骤，使相邻轮次共用同一批电路，从而减少重配置次数。由于这些 kernel 可以互换，不必为每个 kernel 单独决定步骤，而是在每轮统计有多少 kernel 走每种模式，再用二分图匹配把计数变成每个 kernel 的具体调度；这种计数模型与直接逐 kernel 建模给出相同的配置序列与相同最优值，却显著更易求解。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -699,7 +698,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 当模型规模超出紧耦合加速器组时，无论 PCIe 还是 NVLink 互联，都只能靠流水并行切分模型，但气泡会吃掉并行的通信优势，使吞吐停在原地。气泡有四类：阶段之间、microbatch 之间、显存占用以及 prefill 与 decode 的交接，而服务引擎已暴露的杠杆——层切分、prefill 分块大小、草稿长度、请求准入与微批——每一个都会同时牵动多类气泡，彼此耦合，孤立调参总会留下无法兑现的吞吐。Headway 把这些杠杆放在一起优化：层切分因重划分代价高而在离线确定，分块大小与草稿长度在首 token 时延与 token 间隔约束下在线联合调度，P/D 分离时再协调准入与微批，重放会话上平均提升吞吐 17.5%。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -717,7 +716,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### MARGIN: A Risk-Aware Agent for Robot Program Refinement
 - 作者：H Duan, F Du, H Luo, B Qian, Z Nie, Y Mi, Y Tian…
@@ -733,7 +732,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Making Protocol Effects Explicit: LLM-to-Packet Simulation for Superpod Interconnect Exploration
 - 作者：Y Zhu, X Yang, Z Li, B Wu, B Li, W Li, G Dai, H Jia…
@@ -748,7 +747,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Making Preemption Productive in Long-Output LLM Serving
@@ -763,7 +762,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 推理模型生成长输出，其 KV 缓存在显存中占据数分钟；内存填满时服务器抢占请求，而被抢占的请求可能反复丢失与恢复状态，被称为 KV 抖动，某些情况下现有系统让超过五分之一的请求停滞一分钟以上。准入控制虽能避免抢占，却把等待移到首 token 之前，于是问题变成如何让抢占变得有产出。Stint 保留被抢占请求已完成的工作、限定其等待时长，并让它在返回后产出新内容：它把定长 KV 快照存进以连续性优先的 CPU 池，配精确区段分配器，用融合的 K/V gather/scatter 内核与双缓冲搬运；基于年龄的重新准入召回停滞请求，保护机制让它们再次被抢占前获得一轮新解码。在 H200 上的数学竞赛回放中，无请求暂停超过 50 秒。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -780,7 +779,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Locality-Aware Scheduling for Stream Processing Applications in Serverless Environments
@@ -796,7 +795,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### LIBRA: Runtime Co-Tuning of Batch Size and Parallelism for Time-Efficient LLM Training
@@ -812,7 +811,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### LEGOSpec: A Composable and Efficient Framework for Speculative Draft Design and Training
@@ -828,7 +827,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### LATEC: Learned Axial TEnsor Compression for High-Dimensional Scientific Data
@@ -844,7 +843,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### LARK: Lean-Assisted Reasoning for LLM-Generated GPU Kernels
 - 作者：Z Zhang, J Nie, H Wu, Y Yan, Y Herklotz, R Antonova…
@@ -860,7 +859,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### KVGuard: A KV Cache Safety Checker for LLM Serving Systems
 - 作者：J Cheong, M Hwang, E Kim, B Lee
@@ -875,7 +874,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### KernelAudit: Contract-Aware Auditing of Validators for LLM-Generated GPU Kernels
@@ -892,7 +891,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Intent-Aware Caching for Efficient LLM Serving
 - 作者：KHI Arif, JY Yoon, DS Nikolopoulos, H Vandierendonck…
@@ -906,7 +905,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 聊天机器人每天服务海量用户，用户往往通过连续多轮追问完成同一个任务，每一轮请求都把此前的对话历史作为前缀重新送入模型，上下文随轮数增长，推理开销越来越大，首 token 时延上升、吞吐下降。前缀缓存通过保存已处理 token 的 KV 状态、在后继请求共享同一前缀时复用，避免重复的 prefill 计算，是缓解该问题的直接手段。难点在于命中率：缓存能否被复用取决于这段对话是否继续、下一轮隔多久到来，而这两点在请求到达时并不确定，传统按最近使用等规则淘汰的缓存难以把握。对真实负载的分析显示，用户意图是有用的预测信号，不同意图对应明显不同的续聊概率与轮间间隔。据此提出的 IAC 是一种在线淘汰策略，先把请求按意图分类，再从近期服务日志中学习轻量的复用统计，用这些统计去引导一个受最优解启发的淘汰决策，从而把有限的缓存空间留给更可能被再次命中的前缀。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -923,7 +922,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Inference-Aware Congestion Control for Distributed MoE Inference
@@ -937,7 +936,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 拥塞控制是低延迟数据中心通信的核心，但链路利用率与队列状态无法说明已交付的字节是否推进了应用。这在分布式 MoE 推理中尤为关键：集合通信共同满足多个 GPU 的依赖，计算可与通信重叠，卡住消费者的传输会随时间变化，消费者仍在计算时多给的带宽几乎无用。交换机看不到消费端进度，按链路拥塞分配速率就会把预算投向暂时无用的传输。IACC 把 ACK/INT 反馈与集合通信、消费者进度结合起来分配 QP 速率，并用固定快照分析刻画预算守恒与加权 max-min 分配。在五个 trace 引导的负载上，相比 HPCC 平均 TTFT 降低 6.32%-19.41%、TPOT 降低 7.02%-27.33%。
 
-- [ ] 非常相关
+- [x] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
@@ -955,7 +954,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### HiPerfCC-KVCache: Accelerating Confidential LLM Serving with Hierarchical KV Caching
@@ -971,7 +970,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Generalized Tensor Parallelism: Powering Trillion-Parameter LLM Training at 10+ EFLOP/s
@@ -985,7 +984,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 预训练万亿参数级的模型，参数、优化器状态与激活远超单卡显存，分布式训练因此要同时满足每卡内存随 GPU 数缩减与 GPU 保持忙碌。现有方案总在一处妥协：数据并行复制参数，加卡也不减参数内存；张量并行通信昂贵；FSDP 每个 microbatch 都要为参数做聚集。工作指出对线性层而言，数据、张量、序列、上下文并行与 FSDP 都是广义张量并行的特例：每层参数与激活都被分区，并可经 all-gather 重新物化。据此可把参数聚集看作 GEMM 输入上的可选预处理，按 GEMM 而非整块调度，既遮住通信又限制内存；内部 2 万亿参数 MoE 模型在 12288 块 GB300 上达 13.0 EFLOP/s，弱扩展效率 98%。
 
-- [ ] 非常相关
+- [x] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
@@ -1002,7 +1001,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Firepool: Brokering Warm GPU Capacity for Agentic and RL Workloads at LinkedIn
@@ -1017,7 +1016,7 @@ RDMA 的内核旁路设计把网卡分成两条路径：数据路径完全绕过
 AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业，作业常几秒结束，启动一个 GPU pod 却要 20-35 秒，镜像不在节点上时还要数分钟。热 pod 只有能被下一个作业复用才消除等待，而保温不能浪费 GPU，也不能泄漏调用者状态。LinkedIn 的 Firepool 让 pod 可互换，按硬件规格从共享基础镜像构建，作业启动时才绑定代码、依赖与集群拓扑；它只把 pod 复用给上次的调用者，把零显存待命 pod 以分数 GPU 份额与活跃 pod 并置。生产峰值期 3206 个请求中 94.7% 由热或待命容量满足，智能体与 RL 循环比每作业新开 pod 快 13 倍与 10.8 倍。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -1035,7 +1034,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Fast Serverless LLM Cold Starts by Sharing and Prewarming Startup Work
 - 作者：H Kim, I Kim, K Choi, M Ha, J Huh
@@ -1049,7 +1048,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 无服务器平台按需拉起 worker 时冷启动约一分钟，其中只有 5-11% 用于加载权重，其余花在编译、内存剖析与运行时设置上，这些步骤在各服务器上重复。已有做法把可复用状态留在单台服务器或为特定模型提前准备，无法跨集群复用。Cairn 按是否同构与是否依赖模型分类冷启动工作：最先启动该模型的服务器把权重与引擎产物发布到共享 CXL 池，其余服务器就地读取；与模型无关的设置提前在热容器内完成，容器用毕即由模板进程替换。在 ServerlessLLM 与 vLLM v0.20、1B 至 14B 六个模型、两台共享模拟 CXL 池的服务器上，无本地检查点者冷启动加速 4.1-5.2 倍，请求流首 token 中位时间降低 64%。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -1065,7 +1064,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 智能体工作流与 RAG 用共享上下文拼出长 prompt，前缀相同时服务引擎复用 KV 缓存。复用是分级的，队列中各请求未缓存工作量可相差 100 倍，调度顺序因此决定排队请求的首 token 时间：优先 KV 命中最长者的调度中位 TTFT 最低，却在负载尖峰时饿死昂贵请求；先来先服务能压住尾部，却抬高中位数。Fairway 基于自适应复用优先：队列短时偏向 KV 复用，请求等待相对其自身 prefill 时间变长时转向公平分配；它用虚拟双通道模型，在等待队列之上设复用优先的快车道与公平车道，让便宜的复用请求提速而不饿死昂贵请求。在瞬时过载下它降低尾部 TTFT 而不牺牲中位数，p99 比前缀感知调度器低至多 8.6 倍。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -1082,7 +1081,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### DiCALM: Converting Autoregressive Convolution-Attention Language Models into Discrete Diffusion Language Models
@@ -1097,7 +1096,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Design Rules for Low-Latency Multipath Congestion Control
@@ -1111,7 +1110,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 
 交互式应用的体验由排队时延决定，而拥塞控制倾向于把缓冲填满，形成并不需要的常驻队列，即 bufferbloat；常见缓解手段是依据往返时延的演化监控拥塞程度，或在交换机上部署主动队列管理。当一条流可以同时走多条路径时，如何既压低时延又合理分摊带宽，业界缺少可依据的原则。以所有用户效用之和为目标求最优，理论上能导出低时延多路径拥塞控制必须遵循的设计规则，但最优解要求网络节点之间交换协调信息，实际无法部署。可行的近似是让节点各自独立决策，仅允许同一用户的子流之间协调，这迫使规则被适度放松。工作据此推导规则、构造现实算法并与最优解对比，同时检验 IETF 正在定义的 Prague 与一种丢包型多路径算法对规则的遵循程度。
 
-- [ ] 非常相关
+- [x] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
@@ -1129,7 +1128,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Decode Token Parallelism: Memory-Efficient Distributed Attention Parallelism for Scalable LLM Decoding
 - 作者：S Shrestha, B Settlemyer, N Reddy
@@ -1144,7 +1143,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### DataHelix: A CPU-GPU Co-Scheduling Data Plane for Multimodal Model Training
@@ -1160,7 +1159,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### CTRL: Concurrent Training and Rollout for LLM Reinforcement Learning via GPU Co-Residency
@@ -1176,7 +1175,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Criticality-Aware RAN Function Placement for Robust 6G Networks
@@ -1193,7 +1192,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Config But Verify! ReGeNet: A Reflective Multi-Agent Framework for Multimodal Intent-Based Networking
 - 作者：A Zilberman, R Krief, A Showgan, A Murillo, O Lavi…
@@ -1207,7 +1206,7 @@ AI 智能体与 RL 训练器要跑成千上万个短小、隔离的 GPU 作业�
 企业环境中的通信网络工程既复杂又容易出错，一处配置失误或被忽略的拓扑变更，就可能中断业务运行并引入安全风险。已有的自动化研究主要面向文本化的设备级配置，对拓扑更新关注较少；近来的意图驱动网络借助大语言模型降低网络工程的门槛，业界最佳实践也建议加入自动验证，以减少模型输出中的错误与幻觉，但现有验证大多只分析设备配置，遗漏了整体框架所需的拓扑级意图。ReGeNet 是一个带自验证循环的多智能体网络副驾驶，它扩展了能够解读设备配置与可视化拓扑图、并按用户意图改动网络的 GeNet。作者用九个模型测试拓扑图解读，发现 GPT-4.1-mini 与 o4-mini 反而优于面向视觉的模型；验证主要让非推理模型受益，使其在效率上追平昂贵的推理模型，而推理模型获益有限。在基于 Cisco 风格认证练习构建的多模态基准上，它提升了可靠性与可信度。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -1223,7 +1222,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Characterizing Serverless Workloads: A Large-Scale Analysis of Function-as-a-Service Platforms
@@ -1239,7 +1238,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### BitLLM: Efficient Low-Bit, Conversion-Hiding LLM Decoding on Mobile GPUs
@@ -1255,7 +1254,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Beyond Varshamov-Tenengolts Codes: Sketch-Guided Neural Decoding for Multiple InDel Errors
@@ -1271,7 +1270,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### Beyond Autoregression: Diffusion Language Model is All Analog In-Memory Computing Need
 - 作者：Y Feng, Y Ye, Y Chen, W Yao, N Wong, W Zhou…
@@ -1287,7 +1286,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 - [ ] 非常相关
 - [ ] 一般相关
 - [ ] 相关性弱
-- [ ] 完全不相关
+- [x] 完全不相关
 
 ### ARC: Adaptive Rollout Control for Efficient Synchronous LLM Reinforcement Learning
 - 作者：Y Zhang, T Wo, J Wang, X Zhou, H Xue, X Sun, Z Wang…
@@ -1302,7 +1301,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### Analytical Modeling and Optimal GPU Provisioning for Disaggregated LLM Inference
@@ -1317,7 +1316,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 分离式推理把 prefill 与 decode 放在不同 worker 上，难点是给两个池分配合适的 GPU、实例与并行组：张量、数据与 MoE 专家并行都影响算力、权重存储、通信与可承受的请求并发。OSplit 给出精确解析方法来划分 prefill 与 decode worker，支持经典与新型 GPU 切分；它以模型参数、装载方案（批大小与序列长度）和推理框架 vLLM 为输入，对 H100、GB300 与基于 FlashAttention 的内核建模，先算最优集合生成策略再交给容量模型，得到吞吐最大的划分。在 H100 NVL8 与 GB300 NVL72 上评估，预测与实测延迟在 Llama、Qwen 上接近一致。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -1333,7 +1332,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 专家卸载让大规模混合专家模型得以在本地设备上运行，但常规批处理在取回缺失专家时会让 GPU 停下等待。常见补救是预取，即预测稍后会用到的专家，趁链路空闲提前搬运；预测不准则浪费带宽与显存。文章发现了一个反直觉的现象：当 GPU 显存中已经存在专家缓存时，预取可能反而有害，因为缓存中容纳的必要专家越多，对下一步专家选择的预测就越不准确。由此得出的关键判断是，合理的请求调度比预取更有效。据此设计的 Bevy 基于超前执行来交织并发请求：某个请求所需的专家已在缓存中，就让它先跑到更靠后的层，而其他请求去等待取数，它在跑的过程中自然暴露出接下来要用的专家，系统便可在计算就绪请求的同时去取这些专家，无需预测即可实现计算与搬运的重叠。为避免重复读取共享权重，其自平衡调度器在每一层把就绪请求成批处理，并优先照顾落后的请求。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -1349,7 +1348,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 边缘设备上的大模型自回归解码由访存受限的 GeMV 主导。Processing-using-DRAM 通过减少处理器与内存间的数据搬运、在 DRAM 内实现大规模并行来缓解该瓶颈，但单层权重矩阵往往太小，无法占满这种并行度，例如 Llama3 8B 的 QKV 矩阵只有 6144 行。工作提出算法与系统协同设计：算法上把后续投影与当前投影打包，改写成在当前残差状态上加一个残差更新修正的计算，并利用层冗余以更少的位串行步数近似该修正；系统上针对 DRAM 子阵列内的列（SIMD）或可独立控制的 bank（MIMD）定制数据映射与执行，提高利用率。端到端解码相对 PUD 基线加速最高 1.41 倍，相对处理器执行 2.45 倍。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -1366,7 +1365,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关
 
 ### A Per-Step Load-Balancing Engine for Expert-Parallel MoE Serving
@@ -1381,7 +1380,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 在专家并行的混合专家模型服务中，一层要等组内负载最重的那张 GPU 完成才算结束；而 token 的路由结果在每个解码步都会变化，并集中落在少数专家上，于是组内预留的大部分 GPU 时间都耗在等待掉队者上。要挽回这部分时间，就必须在每个解码步的每一层重新决定，每个被复制的专家所接收的 token 应如何在它的多个副本之间划分。能给出最优划分的精确线性规划求解器，耗时比它所服务的许多层还要长，其工作集在部署规模下也超出 GPU 共享内存的容量。Relief 用双向成对松弛让线性规划变得不必要，通过对 token 计数做几轮整数折半，在少数几次迭代内就逼近每步最优解。作者构建并实测了三种部署形态：运行在服务 GPU 上的 CUDA 内核、经 PCIe 连接的 FPGA 上同一套已验证引擎，以及位于加速器旁的固定功能模块，并在三个开源 MoE 家族的解码路由上做了评估，各分组规模下都把负载均衡维持在每步最优附近。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -1397,7 +1396,7 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 多智能体 LLM 应用在请求间重复大量 prompt token，服务引擎复用共享前缀的缓存状态：vLLM 以固定块存 KV 缓存、内容匹配即复用，SGLang 用基数树保留任意长度前缀。两者默认部署的基准常报告很大性能差距并归因于缓存，但比较很少控制其他配置差异，长 prompt 是否分块 prefill 恰由各引擎依硬件与版本默认决定，混入了比较。作者在 Kubernetes 上搭建可复现测试床和种子化多智能体负载生成器，在默认与对齐分块 prefill 两种条件下比较。默认下 vLLM 首 token 中位时间最高为 SGLang 的 64 倍；对齐一项设置后，差距最大处的容量差消除 78%、延迟差消除 30% 至 67%。
 
 - [ ] 非常相关
-- [ ] 一般相关
+- [x] 一般相关
 - [ ] 相关性弱
 - [ ] 完全不相关
 
@@ -1414,5 +1413,5 @@ AI 集群的电力消耗已成为增长最快的成本项，而同一份作业�
 
 - [ ] 非常相关
 - [ ] 一般相关
-- [ ] 相关性弱
+- [x] 相关性弱
 - [ ] 完全不相关

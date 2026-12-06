@@ -31,7 +31,7 @@ def main():
     total = bad = 0
     warned = 0
     for fname in sorted(os.listdir(out)):
-        if not fname.endswith(".md") or fname.startswith("00"):
+        if fname not in ("01-会议论文.md", "02-arXiv论文.md"):
             continue
         blocks = re.split(r"\n(?=### )", open(os.path.join(out, fname), encoding="utf-8").read())[1:]
         kw = para = boxes = legacy = 0
