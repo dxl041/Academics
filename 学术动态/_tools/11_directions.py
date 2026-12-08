@@ -41,7 +41,7 @@ def ticked(date):
     return picks
 
 
-def lead(text, n=170):
+def lead(text, n=900):
     out = ""
     for sent in re.split(r"(?<=。)", text):
         if len(out) + len(sent) > n:

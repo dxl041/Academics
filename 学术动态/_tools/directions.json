@@ -158,22 +158,23 @@
    "desc": "专家并行、专家卸载、变长负载下的负载均衡、MoE 分布式推理的通信与拥塞。",
    "patterns": [
     "moe",
+    "mixture of experts",
+    "混合专家",
     "专家并行",
     "expert parallel",
     "专家卸载",
     "expert offload",
-    "mixture of experts",
-    "混合专家",
     "负载均衡",
     "load balanc"
    ],
    "core": [
-    "moe",
+    "moe 推理",
+    "moe inference",
+    "moe serving",
     "专家并行",
     "expert parallel",
     "专家卸载",
-    "mixture of experts",
-    "混合专家"
+    "expert offload"
    ]
   }
  ],

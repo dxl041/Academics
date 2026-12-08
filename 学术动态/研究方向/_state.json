@@ -1,6 +1,8 @@
 {
  "datacenter-transport": [],
- "interconnect-collectives": [],
+ "interconnect-collectives": [
+  "Generalized Tensor Parallelism: Powering Trillion-Parameter LLM Training at 10+ EFLOP/s"
+ ],
  "llm-serving": [],
  "agentic-workloads": [],
  "moe-and-parallelism": []

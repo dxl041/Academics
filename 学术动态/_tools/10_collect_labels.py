@@ -43,7 +43,7 @@ def main():
     a = ap.parse_args()
     day = os.path.join(ROOT, a.date)
     data = {}
-    for f in sorted(glob.glob(os.path.join(day, "0[1-4]-*.md"))):
+    for f in sorted(glob.glob(os.path.join(day, "0[12]-*.md"))):
         data.update(parse(f))
     out = os.path.join(ROOT, "_data", a.date, "labels.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
