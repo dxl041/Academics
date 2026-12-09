@@ -82,7 +82,54 @@ MRC 多路径传输协议+多平面拓扑+SRv6 静态源路由，构建 10 万+ 
 - **换路机制**：拥塞→SKIP（临时跳过自动恢复）；故障→ASSUMED_BAD（立即停用+备用 EV 替换，须同平面）；后台 probe 验证，成功则 resurrected
 - **EV 状态机**：GOOD ↔ SKIP（拥塞）→ ASSUMED_BAD（故障+探测恢复）；DENIED 为控制面显式禁用；EV 更新后 SRv6 地址算法重算，无需路由操作
 - **丢包识别**：SACK bitmap 空洞=疑似（可能乱序在途）→ local ACK timeout 到期=确认丢失→重传（带 rtx 标志）；TRIMMED NACK=免等待快速重传。超时重传 ≠ 故障丢包（还可能是拥塞无 trim、bit error、反向 SACK 丢失、接收端资源不足），故障判定靠 probe 验证的"假设-验证-恢复"循环
+- **为何必须源路由（§2.2）**：①动态路由收敛需大量 RTT，且高基数两层拓扑下每目的地 ECMP 集合达 256 条、多数 T1 至少一条坏下行 → T0 无法用默认均衡集合，所需大 ECMP 集合数接近 T0 总数，路由与 FIB 都难支撑；②端侧均衡与动态路由互相打架——MRC 先绕开故障，动态路由再重哈希 ECMP，把负载均衡打乱，行为比任一单独运行更难理解；③静态 ECMP 仍无 EV→物理路径的简单映射，无法把 EV 级坏路径对应到具体链路去报修 → 改源路由。附带收益：路径确定使 Clustermapper 探测即 ground truth 且走数据面可毫秒级高频；交换机控制面状态与转发解耦，T1 可直接重启。
+- **源路由下的负载均衡设计（§2.1/§2.3/§2.4）**：①EV 即路径令牌，QP 启动生成 128~256 个 EV，逐包轮转 → 一个 QP 喷洒到全部平面多条路径；②EV 与 SRv6 地址算法映射（等量分平面 + 平面内随机子集；模板填末跳下行号，发包时把 EV 的平面号填进所有 uSID、T0 上行链路号填进 T1 uSID）→ 不存 per-path 地址状态；③平面间靠"各平面活跃 EV 数恒等"的不变量，平面内靠 ECN（末跳禁用，ECN=负载信号）+ SACK/NACK 回传做 per-EV 跳过；④故障 → 假设坏 → 同平面换备用 EV → probe 复活，几十微秒级。规范对应：§9.3（喷洒=逐包变 EV）、§9.3.1（EV Profile/Universe、Active/Inactive、GOOD/DENIED/SKIP/ASSUMED_BAD 四态、ECN 阈值 SHOULD）、§9.3.5（uN 弹出左移、LID 共用、最多 6 个 uSID、T0/T1 捷径）、§7.4.3 表 7-2。
+- **EV 初始化与逐包选择（规范 §9.3.1/§9.3.2/§9.4）**：EV 由 EV Profile 提供，QP 绑定一个 Profile，EV Universe 在 Profile 生命周期内固定。生成三选一：AUTO（厂商定义，可退化为 ECMP 哈希）、Explicit（控制器已知全部可用路径，直接编程 32b EV）、Generated（控制器给每跳字段 width/min/max，NIC 按拓扑生成；字段总宽上限 16b ECMP / 32b Structured EV / 128b Srv6 uSID / 256b uSID+SRH）。多平面下 EV 空间按平面切分，每个 EV 唯一对应一个持久平面（§9.3.2）。发包时 QPCC 扫描 EV 集合，跳过 SKIP/ASSUMED_BAD 及 free_ports 位图中不可用的端口，GetSendParams() 返回 EV+端口；扫描顺序实现定义，建议定期随机化以免与端口可用性混叠。
+- **EV 反馈是采样，不是逐包（规范 §7.1/§7.5.2）**：SACK 只在事件触发时生成（sack_trigger_cnt 超阈值、AR=1、ECN 标记、rtx 重传包、可靠性探针），一次带累积 ACK + bitmap 覆盖一批包，回映的是"触发它的那个包"的 EV（ack_psn 即触发包）；NACK 针对单包（TRIMMED 等）。因此 EV↔PSN 关联必须发送端本地维护（§9.3.2 MUST 能识别每个请求所用平面：EV 按平面唯一，或 outstanding 元数据记录 transmit plane），反馈只用来更新该 EV 的状态。
+- **EV 四态机（规范表 9-3）**：GOOD(Active) → SKIP（SACK M=SKIP_ONCE 或 NACK TRIMMED）→ 超时回 GOOD；GOOD → ASSUMED_BAD（ACK 超时/探测失败，或响应端 M=ALWAYS_SKIP）→ 探测成功回 GOOD 或 SKIP；DENIED 由控制面/denylist 配置；QP 启动默认 GOOD。EV Universe 固定，Active/Inactive 只改成员资格、不新增 EV；论文的 backup EV set 即预留的 Inactive 池，替换须同平面（§4）。
+- **两种探针（规范 §6.5/§7.4.6/§7.4.7/§7.4.8）**：Reliability Probe 属 QP 控制流、不带 PSN，靠设置请求 EV 定向探测某条路径，响应端 MUST 回 SACK(pr=1)；EV Probe 是无连接端点操作，响应固定走 Control TC，测可达性+往返时延；Port Status Update 用 port_status_mask 位图通知对端端口状态（对应 link down 事件）。
 - **丢包→停用哪个 EV（PSN→EV 关联）**：论文只写了结论"stops using the corresponding EV"，未写实现细节。规范依据分散三处：①§9.3.2 发送端 MUST 能将控制响应关联到所用平面，常见做法=**在 outstanding packet 元数据中记录 transmit plane**（implementation-defined）；②§7.4.1/§7.4.7 发送端维护 per-PSN outstanding 跟踪（Local ACK Timeout、PSN[15:0] 标记请求）→ 附记 EV 只是多几个 bit；③§7.1/§9.3.1 SACK/NACK 回传触发包 EV 的目的就是让发送端按路径（EV）感知拥塞/故障（"detect paths that have failed"）。"PSN→EV 映射表"是协议必然性推论而非论文陈述，具体数据结构由厂商 NIC 实现决定
+
+### 2.5 源路由与 EV 机制总览（问答整理）
+
+**A. 为什么用源路由（§2.2）**
+
+1) 动态路由收敛需大量 RTT，与 MRC"几十微秒绕障"不在同一尺度。
+2) 高基数两层拓扑每目的地 ECMP 集合达 256 条；多数 T1 至少一条坏下行 → 目的地在部分 T1 不可达 → T0 无法用对称 ECMP；此类集合数接近 T0 总数，路由与 FIB 都难支撑。
+3) 端侧均衡与动态路由互扰：MRC 先绕障，路由再重哈希，打乱均衡，行为比任一单独运行更难理解。
+4) 静态 ECMP 缺"EV→物理路径"可解释性，坏 EV 无法对到具体链路报修。
+附带收益：路径确定 → Clustermapper 探测即 ground truth、走数据面可高频；控制面与转发解耦，T1 可直接重启。
+
+**B. 负载均衡设计**
+
+B1 EV 初始化
+- 容器：EV Profile；QP 绑定一个 Profile；EV Universe 在 Profile 生命周期内固定；Active/Inactive 只是成员资格（§9.3.1）。
+- 生成三选一（§9.4）：AUTO（厂商定义，可退化为 ECMP 哈希）／Explicit（控制器按已知路径算好 32b EV 直接编程）／Generated（控制器给逐跳 width/min/max，NIC 生成；总宽上限 16b ECMP、32b Structured EV、128b SRv6 uSID、256b uSID+SRH）。
+- 数量：论文实现 QP 启动 128~256 个（§2.1）；"over 100 个 + backup 集"（§2.4）；性能实验 256 路径（§5.2.7）；注错实验缩至 16 个（每平面 2 个，§5.2.4）。
+- 分布：等量分平面 + 平面内随机子集；发送方之间不协调（§2.4）；规范建议伪随机防同步（§9.3.1）；多平面下 EV 空间按平面切分，每 EV 唯一持久平面（§9.3.2）。
+- 地址模板：QP 启动按目的前缀查节点配置取模板，dst uSID 填末跳下行号（§2.3）。
+
+B2 逐包选 EV
+- 候选 = GOOD 且端口 free：GetSendParams 传 free_ports 位图，跳过 SKIP/ASSUMED_BAD 及不可用端口，返回 EV+端口；扫描顺序实现定义，建议定期随机化（§9.3.2）。
+- 轮转：MUST rotate、顺序实现定义、MUST 从 Active 集合选（§9.3.1）；论文即"每包换一个 EV"（§2.1）。
+- EV 位置：UDP sport + IPv6 flow label（§2.1）；SRv6 下交换机不哈希，但仍随包携带供回映（§2.3）。
+- 地址每包重算（平面号→所有 uSID；T0 上行号→T1 uSID），故同 EV = 同物理路径（§2.2/§2.3）。
+
+**C. 四态、状态更新与反馈**
+
+- 四态：GOOD（Active）／DENIED／SKIP／ASSUMED_BAD（后三为 Inactive）（表 9-3）；QP 启动默认 GOOD，控制面可预置 DENIED；端口不可用不是状态，而是选包时的 free_ports 过滤（§9.3.2）。
+- 迁移与触发：GOOD→SKIP（SACK M=SKIP_ONCE 或 NACK TRIMMED）；SKIP→GOOD（冷却时间实现定义，说明 ECN 只是弱证据）；GOOD→ASSUMED_BAD（本地 ACK 超时/探测失败，或响应端 M=ALWAYS_SKIP）；ASSUMED_BAD→GOOD/SKIP（探测回来 M=NONE/SKIP_ONCE）；→DENIED 仅控制面。
+- 更新是 per-EV、事件驱动，无全局重估：规范所有迁移句的主语都是单个 EV（"the EV transitions to the SKIP state"、"the EV is placed into the ASSUMED_BAD state"，§9.3.1）；一条 SACK 只携带触发包那个 EV，其余 EV 保持原状，不会被重置成 GOOD。
+- GOOD 的语义是"没有坏消息"，不是"已验证可用"：启动时网络可能已有断链，EV 仍全为 GOOD（§2.4 图 4 启动丢包即此后果——先喷到坏路径，靠丢包逐个换掉，约一两分钟收敛到每 2500 万包丢 1 个）；周期性探针只针对 ASSUMED_BAD；唯一主动探 GOOD 的是反向 EV 集合（无出向流量时每 RTT 一个，用途是保控制报文回程，§2.4）。
+- 反馈采样而非逐包：SACK 事件触发（sack_trigger_cnt 超阈值、AR=1、ECN 标记、rtx 包、可靠性探针），带累积 ACK+bitmap 覆盖一批包，只回映触发包 EV（ack_psn）；NACK 为单包；传输层 ACK 与可靠性 SACK 独立（§7.5.2/§7.1/§6.3.4）。
+- 判坏时延分三档：Port Status Update（端口 down，事件驱动，最快，§7.4.8）＜ 对端 M=ALWAYS_SKIP（一个 RTT）＜ 本地 Local ACK Timeout（按表 7-1 随重试指数增长，§7.4.1）。拥塞也不等于真实时：ECN 需经"到接收端→生成 SACK→回发送端"，量级一个 RTT。
+- 推论：坏消息逐条到达，一次交换机故障影响的多条 EV 被逐条发现（各自超时/判决），这是启动与故障后需数十秒收敛的原因；"QP 长寿命 + 大 EV 集合 + 备用集合"的用意是把发现过程摊薄，单条坏路径的曝光代价只有几个包。
+
+**D. 故障检测与应对**
+
+- 三步：超时或 bitmap 空洞确认丢失 → 查该 PSN 的 EV 记录（§9.3.2 MUST 能识别所用平面；两种实现：EV 按平面唯一／outstanding 元数据记 transmit plane）→ 进 ASSUMED_BAD 并探针证伪（Reliability Probe 定向某 EV，§7.4.6；EV Probe 测可达性与时延，§7.4.7）。
+- 应对按位置：T0–T1 flap（每 QP 约丢 1 包，EV 移除 + 选择性重传，链路留用不修）；NIC–T0 down（本地 remap + SACK 端口位图通知远端，CX8 上非瞬时 → 吞吐 glitch，数秒后少一平面运行）；T0/T1 故障（EV 集合随容量收缩；T1 重启无需收敛，恢复后 EV 复活）；NIC 光模块整体 flap（全端口掉 → QP 失败，残留单点，§5.1）；灰故障（Clustermapper 判定 + denylist → DENIED，唯一控制面介入路径，§4）。
+- 与 EV 关系：一切只改 EV 状态并重算地址；替换必须同平面（§4）以维持平面均衡；Universe 固定、补位靠预留 Inactive 池，原 EV 探针复活后复用；论文自认"permanently retiring an EV… may leave us short of working EVs"（§2.1）。
 
 ## 3. 运维实践（§3）
 
@@ -104,9 +151,11 @@ MRC 多路径传输协议+多平面拓扑+SRv6 静态源路由，构建 10 万+ 
 - **后果二（灰故障链路）**：NIC-T0 链路未完全断但丢包率过高时，MRC 无法区分故障在本地还是远端 → 无法自行重均衡 → 委托 Clustermapper 探测（本地 T0 往返）判定 + denylist 规避
 - **不变量价值**：平面均匀加载是很有用的诊断不变量——各平面网络统计应一致，某平面明显差 → 指向网络问题
 
-## Phase 4：深度分析
+## Phase 4：深度分析（我的判断，非原文）
 
-[待全部章节完成后进行]
+1. **贡献在组合而非机制**：逐包喷洒 RPS/NDP/REPS/UET 已有；真正的新意是 EV 算法映射成 SRv6 uSID + 交换机静态表，故障规避全归端侧、路由控制面整体退出（§2.3、§4）。论文未做 SRv6 与 MRC 的消融，无法分离两者收益。
+2. **评估最该打折处**：§5.2.7 自认无大规模 MRC/RoCE 直接对照，对比只在 64-GPU 的 Cluster C/D，且 MRC 四平面 vs RoCE 单平面、参数各取其优；生产证据是单次事件（50K 任务掉速 25%、4 次 T1 重启），无故障率/MTTR 总体统计。§5.2.1 只给 MRC 时延（5.09/6.54 µs），未给同台 RoCE 时延，SRv6 封装代价未量化。
+3. **最该追问的失效点**：同平面替换 EV 使 NIC–T0 灰故障（高丢包未断）只能靠 Clustermapper denylist 被动规避——正是论文声称已消除的控制面动作（§4 自认）；且 1% 全域丢包时 MRC 仅剩约 1/3 吞吐（§5.2.7），韧性有硬下限。
 
 ## 待确认/待研究
 
@@ -115,3 +164,4 @@ MRC 多路径传输协议+多平面拓扑+SRv6 静态源路由，构建 10 万+ 
 - [ ] §6 Related Work、§7 Conclusions 翻译
 - [ ] MRC Specification 第 8 章 NSCC 拥塞控制细节
 - [ ] 疑问.md 中问题逐条核对（SACK/NACK 共存、trimming 协作等）
+- [ ] 规范内部冲突待核：表 7-2 写 SRv6 模式熵字段为「外层 dstip + SRH」，而 §7.5.2.1 要求 SACK/NACK 回映 flow label 与 UDP source port 且「所有路由模式一律适用」；论文 §2.3 也说 EV 由 UDP sport+flow label 承载并回传 → SRv6 下 EV 实际写在哪几个字段需向规范维护者确认
