@@ -21,15 +21,32 @@ def sh(*args, **kw):
     return subprocess.run(args, capture_output=True, **kw)
 
 
+# Windows' WinINET proxy (HKCU ...Internet Settings\ProxyServer) is read by urllib, so when the
+# local proxy is down every request dies as "SSL: UNEXPECTED_EOF_WHILE_READING". Our HTTP calls
+# talk to arXiv/OpenAlex directly, so keep a proxy-free opener for all of them.
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+urllib.request.install_opener(OPENER)
+
+
+def _open(url, headers, timeout, retries=3):
+    last = RuntimeError(f"failed to fetch {url}")
+    for i in range(retries):
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            return OPENER.open(req, timeout=timeout)
+        except Exception as e:
+            last = e
+            time.sleep(1.5 * (i + 1))
+    raise last
+
+
 def get_json(url, timeout=40):
-    req = urllib.request.Request(url, headers={"User-Agent": "lit-digest/1.0 (mailto:xl.diao.xidian@gmail.com)"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with _open(url, {"User-Agent": "lit-digest/1.0 (mailto:xl.diao.xidian@gmail.com)"}, timeout) as r:
         return json.loads(r.read().decode("utf-8", "ignore"))
 
 
-def get_text(url, timeout=60):
-    req = urllib.request.Request(url, headers={"User-Agent": "lit-digest/1.0"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+def get_text(url, timeout=60, retries=3):
+    with _open(url, {"User-Agent": "lit-digest/1.0"}, timeout, retries=retries) as r:
         return r.read().decode("utf-8", "ignore")
 
 
@@ -47,7 +64,13 @@ def fetch(day_dir, since, until=None, page_size=500):
     os.makedirs(day_dir, exist_ok=True)
     q = f"from:scholaralerts-noreply@google.com date:{since}.."
     r = sh(H, "envelope", "search", q, "--page-size", str(page_size), "--json")
-    if r.returncode != 0:
+    cached_search = os.path.join(day_dir, "scholar_search.json")
+    if r.returncode != 0 or not r.stdout.strip():
+        if os.path.exists(cached_search):
+            print("  search failed, reusing cached scholar_search.json:", r.stderr.decode("utf-8", "ignore")[:120])
+            raw = json.load(open(cached_search, encoding="utf-8"))["envelopes"]
+            env = raw
+            return _fetch_bodies(day_dir, env, raw)
         raise RuntimeError("himalaya search failed: " + r.stderr.decode("utf-8", "ignore")[:300])
     raw = json.loads(r.stdout)["envelopes"]
     if len(raw) >= page_size:
@@ -65,6 +88,11 @@ def fetch(day_dir, since, until=None, page_size=500):
             continue
         env.append(e)
     json.dump({"envelopes": env}, open(os.path.join(day_dir, "scholar_search.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return _fetch_bodies(day_dir, env, raw)
+
+
+def _fetch_bodies(day_dir, env, raw, retry_failed=True):
+    """Download message bodies (cached; a second pass retries the ones that failed)."""
     jdir = os.path.join(day_dir, "scholar_json")
     os.makedirs(jdir, exist_ok=True)
     ok = fail = 0
@@ -81,7 +109,10 @@ def fetch(day_dir, since, until=None, page_size=500):
         else:
             fail += 1
             print("  fetch fail", mid, rr.stderr.decode("utf-8", "ignore")[:120])
-    print(f"  emails: {len(env)} kept from {len(raw)} fetched (window {since}..{until or 'now'}; ok {ok}, fail {fail})")
+    if fail and retry_failed:
+        print("  retrying", fail, "failed messages")
+        return _fetch_bodies(day_dir, env, raw, retry_failed=False)
+    print(f"  emails: {len(env)} kept from {len(raw)} fetched (ok {ok}, fail {fail})")
     return len(env)
 
 
@@ -242,14 +273,11 @@ def crossref_volume(doi):
 
 
 def arxiv_batch(ids):
+    """id_list in chunks of 40; anything still missing is re-requested one id at a time."""
     out = {}
-    for i in range(0, len(ids), 40):
-        chunk = ids[i:i + 40]
-        try:
-            xml = get_text("https://export.arxiv.org/api/query?id_list=" + ",".join(chunk) + "&max_results=100", timeout=90)
-        except Exception as e:
-            print("  arxiv batch fail", e)
-            continue
+
+    def grab(part):
+        xml = get_text("https://export.arxiv.org/api/query?id_list=" + ",".join(part) + "&max_results=100", timeout=90)
         for m in re.finditer(r"<entry>(.*?)</entry>", xml, re.S):
             e = m.group(1)
             aid = re.search(r"<id>https?://arxiv.org/abs/([^<]+)</id>", e)
@@ -262,7 +290,22 @@ def arxiv_batch(ids):
             out[base] = {"src": "arxiv", "arxiv": base, "published": pub.group(1)[:10] if pub else None,
                          "title": normsp(htmllib.unescape(ti.group(1))) if ti else "",
                          "abstract": normsp(htmllib.unescape(sm.group(1))) if sm else ""}
+
+    for i in range(0, len(ids), 40):
+        chunk = ids[i:i + 40]
+        try:
+            grab(chunk)
+        except Exception as e:
+            print("  arxiv batch fail", len(chunk), type(e).__name__, e)
         time.sleep(1)
+    for aid in ids:
+        if aid in out:
+            continue
+        try:
+            grab([aid])
+        except Exception as e:
+            print("  arxiv single fail", aid, type(e).__name__, e)
+        time.sleep(0.5)
     return out
 
 
@@ -319,7 +362,7 @@ def arxiv_search_title(title):
     """Find a preprint for this exact title; returns (id, abstract) or (None, "")."""
     q = urllib.parse.quote(f'ti:"{title}"')
     try:
-        xml = get_text(f"https://export.arxiv.org/api/query?search_query={q}&max_results=3", timeout=30)
+        xml = get_text(f"https://export.arxiv.org/api/query?search_query={q}&max_results=3", timeout=20, retries=1)
     except Exception:
         return None, ""
     best, score = None, 0.0
@@ -343,7 +386,14 @@ def pdf_intro(arxiv_id, chars=1200):
     tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
     tmp.close()
     try:
-        urllib.request.urlretrieve(f"https://arxiv.org/pdf/{arxiv_id}", tmp.name)
+        # curl instead of urllib: --max-time is a hard wall-clock bound, so a stalling
+        # connection can't wedge a worker thread forever (urllib's timeout is per-read).
+        r = subprocess.run(["curl", "-sSL", "--max-time", "40", "--retry", "1",
+                            "-A", "Mozilla/5.0 (lit-digest)", "-H", "Accept: application/pdf,*/*",
+                            "-o", tmp.name, f"https://arxiv.org/pdf/{arxiv_id}"],
+                           capture_output=True)
+        if r.returncode != 0:
+            return ""
         txt = subprocess.run(["pdftotext", "-f", "1", "-l", "4", "-layout", tmp.name, "-"],
                              capture_output=True).stdout.decode("utf-8", "ignore")
         m = re.search(r"(?im)^\s*(?:\d+\.?|[IVX]+\.?)\s*introduction\s*$", txt)
@@ -364,10 +414,14 @@ def build_sources(ps, day_dir, enr, with_intro=True):
     cache = json.load(open(cache_path, encoding="utf-8")) if os.path.exists(cache_path) else {}
     out = {}
     jobs = {}
+    seen = 0
     for p in ps:
         if p["cat"] not in ("conf", "arxiv"):
             continue
         k = norm(p["title"])
+        seen += 1
+        if seen % 10 == 0:
+            print(f"  abstracts {seen} ...", flush=True)
         if k in cache and cache[k].get("abstract"):
             out[k] = cache[k]
             continue
@@ -388,6 +442,7 @@ def build_sources(ps, day_dir, enr, with_intro=True):
 
     if jobs:
         from concurrent.futures import ThreadPoolExecutor, as_completed
+        done = 0
         with ThreadPoolExecutor(max_workers=6) as ex:
             futs = {ex.submit(pdf_intro, aid): (k, aid) for k, aid in jobs.items()}
             for f in as_completed(futs):
@@ -396,6 +451,9 @@ def build_sources(ps, day_dir, enr, with_intro=True):
                     out[k]["intro"] = f.result()
                 except Exception:
                     out[k]["intro"] = ""
+                done += 1
+                if done % 20 == 0:
+                    print(f"  pdf intros {done}/{len(jobs)}", flush=True)
         for k, aid in jobs.items():
             out[k]["arxid"] = aid
 
@@ -517,7 +575,7 @@ def render(ps, day_dir, out_dir, window):
              f"- 分类：会议 {len(conf)} · arXiv {len(arx)} · 其他 {len(other_real)} · 疑似误报 {len(noise)}；期刊 {len(jour)} 篇已按你的要求过滤。", "",
              "## 文件索引", "",
              "- `01-会议论文.md` — 按会议分组", "- `02-arXiv论文.md` — 按提交日期倒序",
-             "- `03-高相关论文.md` — 你标注为（或据此重分类为）非常相关/一般相关的论文，勾选后生成", "",
+             "- `03-非常相关论文.md` / `04-一般相关论文.md` — review 01/02 之后由 `12/14/13` 生成", "",
              "## 主题分布（已剔除误报）", ""]
     for t, n in topics.most_common():
         lines.append(f"- {t}：{n} 篇")

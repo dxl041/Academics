@@ -1,7 +1,7 @@
 ---
 name: scholar-alert-digest
 description: "Use when digesting Scholar alert mail. Weekly digests."
-version: 2.0.0
+version: 2.1.0
 author: Hermes Agent
 license: MIT
 platforms: [windows]
@@ -52,6 +52,13 @@ metadata:
 cron job `谷歌学术周报`（id `e9fbcc9bacbf`）每周六 09:00（+08:00）跑「周报」部分，`workdir=D:/Academics/学术动态`。
 阶段 A 由这个定时任务跑；阶段 B、C 由对话驱动，不进 cron。
 
+用户问「跑完了么」时，别只看 `next_run_at`（它会提前指到下周），按下面三步看真实进度：
+
+1. `sqlite3 %LOCALAPPDATA%/hermes/cron/executions.db`，`select status, started_at, finished_at, error from executions where job_id like 'e9fbcc%' order by rowid desc limit 3`；
+   `running` 且 `started_at` 是今天 = 正在跑；同时间段多一条 `failed: Fire claim was not acquired` 是正常加锁，不是两次执行。
+2. `ls -l _data/<date>/run*.log` 并看最后一个的尾部：`[4b/5] sources` 之后会打 `abstracts N`、`pdf intros x/y`，进度停在哪一步一目了然。
+3. 周目录的 mtime 是最后一次落盘时间；`grep -c '^\*\*关键字\*\*' 01-*.md` 为 0 说明介绍还没合并，四档框也为 0 说明 8_add_labels 还没跑。
+
 ## 阶段 A：每周收（自动）
 
 ```bash
@@ -61,7 +68,7 @@ python _tools/4_make_intro_inputs.py --date $DATE
 #   → _data/$DATE/intro_input/*.json（~35 篇一批），分发给子代理写简介
 python _tools/5_merge_intros.py --date $DATE
 python _tools/8_add_labels.py --date $DATE     # 每篇加四档勾选框
-python _tools/7_validate_docs.py --date $DATE  # 权威校验；必须 ALL CHECKS PASSED
+python _tools/7_validate_docs.py --date $DATE  # 唯一校验：整份文件是否自洽（应输出“内容自洽”）
 ```
 
 `weekly.py` 的要点：
@@ -78,6 +85,8 @@ python _tools/7_validate_docs.py --date $DATE  # 权威校验；必须 ALL CHECK
   `--full` 才做 DOI→OpenAlex/Crossref 全量补全，留给需要引用级信息时用。
 - 摘要与引言：`build_sources()` 按标题找 arXiv 预印本，下载 PDF，用 `pdftotext -f 1 -l 4` 抽引言开头（~1200 字符），
   6 线程、用完即删，缓存到 `_data/<date>/sources.json`。期刊不做这一步。~150 篇约 2–5 分钟；`--no-intro` 跳过下载。
+  它**没有断点续传、也只在全部跑完后才写一次** `sources.json`：中途被杀就全丢，`abstracts 140` 看着快完了也没落盘。
+  所以重试前先看 `run*.log` 尾部与 `ps -W | grep curl`，不是真卡死就别重启；一次不行就 `--no-intro` 出稿（条目加 †），事后再补引言。
 
 产物（每周只有这三个文件）：
 
@@ -92,6 +101,25 @@ D:/Academics/学术动态/<date>/
 **不要写实验结果与性能数字**（“提升 1.9 倍”“降低 38%”这类全部删掉）；只在必要时保留非指标性事实（如“已在真实集群验证”“面向万卡集群”）。
 字数不硬性限制，400–500 字讲清楚最好，原文信息不足时短一点也不要注水。数字必须能在摘要/引言里找到；
 只有 Scholar 片段的条目在标题后加 † 并在文件头说明覆盖面更窄。
+
+## 阶段 A2：过滤（2026-12 新增，用户嫌每周太多）
+
+先把“完全不相关”与“非 CCF 会议”挡掉，再让用户 review：
+
+```
+python _tools/16_classify_week.py --eval            # 用上周标注校准规则（当前 90.4%）
+python _tools/16_classify_week.py --date <d>        # 看 keep / drop / undecided
+python _tools/17_filter_apply.py --date <d>         # 应用：上周同题标签 → 规则 → 人工 decisions → CCF → 去重
+python _tools/18_filter_report.py --date <d>        # 生成 00-过滤结果.md + 改 00 的计数行
+```
+
+- 规则词表在 `16_classify_week.py` 顶部（方向词 +2、周边词 +1、外围词 -2）；改后必须“--eval”对上周 153 条重测，低于 88% 不要上。
+- **上周同题先查**：同标题上周已标 “完全不相关” 的直接剔；标为三档的强制保留，不再让规则否决。
+- 边界条目（`--date` 输出里的 UNDECIDED）与歧义条目写进 `_data/<d>/filter_decisions.json`（keep/drop），17 用 fuzzy 匹配，标题截断也能对上。
+- 会议只认《CCF 第七版推荐目录》：venue 经常被 Scholar 截成 “Proceedings of the 2026 …”，要靠 DOI 前缀（如 3828523=SOSP、3801927=Middleware、3767308=CIKM、3857366/4=SIGMETRICS）与链接域名（computer.org/.../sc/=SC）映射；映射表在 17 的 `CCF` 里。
+- 过滤后必须重算 01 的分组标题 `## 名称（N 篇）` 并删除空组（`17_filter_apply.py` 的 `regroup()`）；否则会出现 “## AINTEC（1 篇）” 下面没论文。**校验只保留一条“整文件是否自洽”**（`7_validate_docs.py`：表头计数、分组计数、每块有无标题/关键字/介绍/四档框），不要再加长度、数字溯源、旧标签之类的一堆细项——用户明确说只要一条。
+- 过滤前原件备份在 `_data/<d>/pre_filter/`；重复条目（同名/截断标题）要 prefix 去重。
+- 过滤后必须同步改写 01/02 表头的「共 N 篇」（`17_filter_apply.py` 已内置），否则正文只剩 23/64 而表头还写 58/85，用户会以为没生效。脚本改写后让用户关掉旧标签页重新打开，别在旧缓冲区 Ctrl+S。
 
 ## 阶段 B：review 后重排（人工触发，顺序不能错）
 
@@ -173,7 +201,7 @@ _tools/weekly.py              抓取+解析+分类+补出处+抓摘要/引言+�
 _tools/4_make_intro_inputs.py 生成简介批次输入（读 sources.json）
 _tools/5_merge_intros.py      把子代理产出合并进 01/02
 _tools/6_validate_intros.py   批次级检查
-_tools/7_validate_docs.py     文档级检查（权威，只认 01/02）
+_tools/7_validate_docs.py     唯一的文档检查：整文件自洽（共N篇/分组计数/每块结构）
 _tools/8_add_labels.py        四档勾选框（保留已勾，旧「高度相关」→ 非常相关）
 _tools/10_collect_labels.py   读回四档标注 → labels.json
 _tools/12_high_relevance.py   首版 03/04（含「收录」勾选框）
@@ -181,6 +209,9 @@ _tools/14_probe_fulltext.py   探测全文可得性 → availability.json
 _tools/13_build_reviews.py    终版 03/04（过滤无原文 + 作者/分段介绍）
 _tools/prep_focus_inputs.py   抽出现有介绍，按 26 篇一批供重写
 _tools/apply_focus.py         把重写结果写回 01/02（整段）与 03/04（分段）
+_tools/16_classify_week.py    方向规则打分（对上周标签校准）
+_tools/17_filter_apply.py     应用过滤（标签/规则/人工/CCF） + 去重
+_tools/18_filter_report.py    生成 00-过滤结果.md
 _tools/11_directions.py       只收录勾过的论文 → 研究方向/*.md + 索引
 _data/<date>/{scholar_json,papers3.json,papers_final.json,enrich.json,sources.json,
               intro_input,intro_out,labels.json,availability.json,analysis,split}
@@ -205,10 +236,15 @@ _data/<date>/{scholar_json,papers3.json,papers_final.json,enrich.json,sources.js
 - 标签写入器必须先记住哪一档被勾选再重写整组，纯删除重插会把一整周的标注清掉。
 - 文档处理脚本用**白名单**（只 01/02），不要「除 00 以外所有 md」：03/04 也是 md，会被误校验、被注入第二组勾选框，更隐蔽的是 `10_collect_labels.py` 曾用 `0[1-4]-*.md`，把 03/04 同名条目的 label 覆盖成空值——27 篇突然变「未标注」、四档计数全部偏少。凡读周文档的脚本一律写 `0[12]-*.md`。
 - 重建 03/04 会用 labels 覆盖文件，**抹掉「收录到研究方向」的勾**；这是独立于四档的标注，别处没有备份。能先读现文件就回填，实在要重建就明确告诉用户哪些需要重点。
+- `build_sources()` 在代理受限时会卡在下载 PDF：一次跑到 20/89 就断，智能体会反复重跑 `weekly.py`，一小时无产出。抽引言超过约 10 分钟还没跑完，就改用 `--no-intro` 先出稿（介绍标 †），下次再补；不要让它自己重试超过两次。
+- 每周任务被取消/中断后，未完成的 `<date>/` 与 `_data/<date>/` 要改名成 `*.incomplete`：`last_completed_run()` 看到 `papers_final.json` 就会把抓取窗口推到次日，漏掉中间几天的邮件。
+- 标题匹配要留**归一化兜底**：Scholar 标题里常带 `\xa0`、`…`，子代理输出的标题与文档标题差一个不可见字符就合并不上（`5_merge_intros.py` 现在先用精确匹配、再走 norm 字典）。
+- 校验「旧标签残留」不能用 `"高度相关" in block`：正文里本来就会出现“两者高度相关”这种句子，会误报 FAIL；只匹配行首的勾选行 `^- \[[ x]\] 高度相关$`。
 - 全文是准入门槛：没有 `%PDF-` 的论文直接剔除，不留占位。
 - 只带 UA 的请求会被不少出版站点 403；加 `Accept: application/pdf,*/*` 复测一次再判死。
 - 用 `re.split(r"\n(?=### )", text)` 拆块后重拼必须用 `"\n".join(parts)`：分隔符已被消耗，用 `"".join` 会把每个标题粘在上一个段落的句尾；`### ` 子串数不变但行首标题从 64 掉到 54，后续解析全错，检查时要数 `(?m)^### `。
 - 不要用 heredoc 改 Python 脚本：反斜杠会被吞，`"\n\n"` 变成真实换行导致 `SyntaxError`；用 `write_file` / `patch`。
+- 定时任务失败时不要让它整条重跑 `weekly.py`：每一轮都重新搜信 + 重下全部 PDF，能烧一小时还停在 `pdf intros 20/89`；`scholar_json/`、`sources.json` 的缓存只有跑完才有。先用同一日期 + `--no-intro` 拿到 00/01/02，再单独补引言。
 - 中文标题归一化时不能把 `\u4e00-\u9fff` 清掉，否则所有中文标题被归一化成空串，校验全部误报。
 
 ## 维护约定
@@ -218,7 +254,7 @@ _data/<date>/{scholar_json,papers3.json,papers_final.json,enrich.json,sources.js
 ## 验收
 
 - 分类计数之和 = 去重总数；01/02 每篇都有 `**关键字**：` 与一段介绍；不存在 `03-期刊论文.md` / `04-其他与疑似误报.md` 这类旧文件。
-- 01/02 每块恰好一组四档勾选框，`高度相关` 残留为 0；`7_validate_docs.py` 输出 `ALL CHECKS PASSED`。
+- 01/02 每块恰好一组四档勾选框，`高度相关` 残留为 0；`7_validate_docs.py` 两份文件都输出“内容自洽”。
 - 03/04 只包含**确实下载到全文**的论文；标题在 labels 里但不在 03/04 中的，应当是探测失败的，不是漏做。
 - 03/04 每篇：来源简写、第一作者、通信作者+课题组、关键字、链接、分段介绍（背景/问题/现有不足/方案，不带结果与性能数字）；没有致谢/章节结构/全作者表。
 - 同一篇论文不会同时出现在两个分类文件里。
