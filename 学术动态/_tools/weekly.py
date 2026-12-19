@@ -18,6 +18,11 @@ DATA_ROOT = os.path.join(ROOT, "_data")
 
 
 def sh(*args, **kw):
+    # himalaya must reach Gmail through the local proxy; ambient env is not always set
+    env = dict(os.environ)
+    env.setdefault("HTTPS_PROXY", "socks5h://127.0.0.1:19828")
+    env.setdefault("ALL_PROXY", "socks5h://127.0.0.1:19828")
+    kw.setdefault("env", env)
     return subprocess.run(args, capture_output=True, **kw)
 
 
@@ -157,6 +162,25 @@ def parse(day_dir):
     for p in ps:
         p["dates"] = sorted(p["dates"]); p["alerts"] = sorted(p["alerts"])
         p["authors"] = p["meta"].split(" - ")[0] if " - " in p["meta"] else ""
+
+    # merge near-duplicates inside the week: titles >= 0.70 similar (truncated / lightly edited)
+    ps.sort(key=lambda p: -len(p["title"]))
+    merged = []
+    for p in ps:
+        k = norm(p["title"])
+        for q in merged:
+            kq = norm(q["title"])
+            if min(len(k), len(kq)) / max(len(k), len(kq)) < 0.7:
+                continue
+            if difflib.SequenceMatcher(None, k, kq).ratio() >= 0.70:
+                q["dates"] = sorted(set(q["dates"]) | set(p["dates"]))
+                q["alerts"] = sorted(set(q["alerts"]) | set(p["alerts"]))
+                if len(p["snip"]) > len(q["snip"]):
+                    q["snip"] = p["snip"]
+                break
+        else:
+            merged.append(p)
+    ps = merged
     print(f"  entries: {len(entries)} -> unique: {len(ps)}")
     return ps
 
@@ -571,7 +595,8 @@ def render(ps, day_dir, out_dir, window):
                 topics[t] += 1
     hot = sorted([p for p in ps if not p["noise"]], key=lambda x: (-len(x["alerts"]), x["title"]))[:8]
     lines = [f"# 学术动态周报 {window}", "",
-             f"- 条目：{len(ps)} 篇（已按标题去重），来自 {len({a for p in ps for a in p['alerts']})} 个关注学者/快讯源。",
+             f"- 条目：{len(ps)} 篇（已按标题去重），来自 {len({a for p in ps for a in p['alerts']})} 个关注学者/快讯源。"
+             + (f"另有 {len(SKIPPED_PREV)} 篇此前周报已整理，已自动跳过。" if SKIPPED_PREV else ""),
              f"- 分类：会议 {len(conf)} · arXiv {len(arx)} · 其他 {len(other_real)} · 疑似误报 {len(noise)}；期刊 {len(jour)} 篇已按你的要求过滤。", "",
              "## 文件索引", "",
              "- `01-会议论文.md` — 按会议分组", "- `02-arXiv论文.md` — 按提交日期倒序",
@@ -616,6 +641,26 @@ def default_since(date, mail_days):
     return (date - dt.timedelta(days=mail_days)).isoformat()
 
 
+def seen_before(date):
+    """norm title -> week, for every earlier week that finished (papers_final.json)."""
+    seen = {}
+    for name in os.listdir(DATA_ROOT):
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", name) or name >= date:
+            continue
+        pf = os.path.join(DATA_ROOT, name, "papers_final.json")
+        if not os.path.exists(pf):
+            continue
+        try:
+            for p in json.load(open(pf, encoding="utf-8")):
+                seen[norm(p["title"])] = name
+        except Exception:
+            continue
+    return seen
+
+
+SKIPPED_PREV = []
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", required=True, help="folder name, e.g. 2026-12-05 (Saturday)")
@@ -638,6 +683,37 @@ def main():
     fetch(day_dir, since, args.date if date else None)
     print("[2/5] parse")
     ps = parse(day_dir)
+    global SKIPPED_PREV
+    seen = seen_before(args.date)
+
+    def _find(title):
+        """exact or >=0.70 similarity against titles of earlier weeks (truncated/edited titles)."""
+        k = norm(title)
+        if k in seen:
+            return seen[k], 1.0
+        if not k:
+            return None, 0.0
+        best = (None, 0.0)
+        for kk, wk in seen.items():
+            a, b = len(k), len(kk)
+            if min(a, b) == 0 or min(a, b) / max(a, b) < 0.7:
+                continue
+            r = difflib.SequenceMatcher(None, k, kk).ratio()
+            if r > best[1]:
+                best = (wk, r)
+        return best if best[1] >= 0.70 else (None, 0.0)
+
+    kept_ps, SKIPPED_PREV = [], []
+    for p in ps:
+        wk, r = _find(p["title"])
+        if wk:
+            SKIPPED_PREV.append(dict(title=p["title"], seen_in=wk, ratio=round(r, 2)))
+        else:
+            kept_ps.append(p)
+    ps = kept_ps
+    if SKIPPED_PREV:
+        print(f"  skipped {len(SKIPPED_PREV)} papers seen in earlier weeks (title similarity >= 0.70)")
+        json.dump({"skipped": SKIPPED_PREV}, open(os.path.join(day_dir, "skipped_prev.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("[3/5] classify")
     classify(ps)
     print("[4/5] enrich")

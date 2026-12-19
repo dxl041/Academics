@@ -43,7 +43,7 @@ metadata:
 - himalaya v3：`C:\Users\admin\AppData\Local\hermes\bin\himalaya.exe`（不在 PATH）；配置 `%APPDATA%\himalaya\config.toml`，账户 `gmail`。
 - 应用密码在 `C:\Users\admin\AppData\Local\hermes\.gmail_app_password`，配置里用
   `password.command = 'cmd /c type <路径>'` 读取；**路径不能加引号**，否则 IMAP 报「文件名语法不正确」。聊天里永不贴明文。
-- 必须走本地代理 `socks5h://127.0.0.1:19828`（端口来自 Windows Internet Settings，IMAP 超时先重查）。发信用 smtp，读信只用 IMAP。
+- himalaya 必须带代理环境变量：`HTTPS_PROXY`、`ALL_PROXY` = `socks5h://127.0.0.1:19828`（`weekly.py` 的 `sh()` 已默认注入），否则 `himalaya search failed:` 空错误、直连 10060 超时；先 `netstat -ano | grep 19828` 看代理端口在不在。
 - 库根目录 `D:/Academics/学术动态`，脚本在 `_tools/`，原始 JSON 在 `_data/<date>/`。C 盘紧张，全部产出放 D。
 - 阅读环境是 VS Code + Markdown Preview Enhanced：勾选框点击会回写源文件，但**不开 autoSave**，勾完要 Ctrl+S；脚本改写后旧标签页不会自动重载。
 
@@ -71,7 +71,8 @@ python _tools/8_add_labels.py --date $DATE     # 每篇加四档勾选框
 python _tools/7_validate_docs.py --date $DATE  # 唯一校验：整份文件是否自洽（应输出“内容自洽”）
 ```
 
-`weekly.py` 的要点：
+- **跳过去重（跨周）**：`weekly.py` 启动后用此前所有已完成的 `_data/<week>/papers_final.json` 建索引，标题归一化后相似度 >= 70%（difflib，带长度预筛）就跳过，并在 00 里写“另有 N 篇此前周报已整理，已自动跳过”，清单存 `_data/<d>/skipped_prev.json`（带 ratio 与 seen_in）。同周内也按 70% 合并近似重复（保留较长标题）。老周补做：`24_dedupe_history.py --date <d>`。前周已出现的不管当时标什么档位，一律不重复展示。
+- `weekly.py` 的要点：
 
 - 抓取窗口 =「上次成功目录的日期 + 1 天」到现在；无历史时回退 7 天。`--since` 可覆盖，`--date` 必须是 ISO 日期。
 - `himalaya envelope search ... --page-size 500`：单页 100 会**静默截断**（一周 117 封）。Gmail 的 `date:` 按 UTC 日过滤，而快讯在
@@ -110,16 +111,58 @@ D:/Academics/学术动态/<date>/
 python _tools/16_classify_week.py --eval            # 用上周标注校准规则（当前 90.4%）
 python _tools/16_classify_week.py --date <d>        # 看 keep / drop / undecided
 python _tools/17_filter_apply.py --date <d>         # 应用：上周同题标签 → 规则 → 人工 decisions → CCF → 去重
-python _tools/18_filter_report.py --date <d>        # 生成 00-过滤结果.md + 改 00 的计数行
+python _tools/18_filter_report.py --date <d>        # 在 00-本周总览.md 写一行过滤摘要（不单独出报告文件）
 ```
 
 - 规则词表在 `16_classify_week.py` 顶部（方向词 +2、周边词 +1、外围词 -2）；改后必须“--eval”对上周 153 条重测，低于 88% 不要上。
 - **上周同题先查**：同标题上周已标 “完全不相关” 的直接剔；标为三档的强制保留，不再让规则否决。
 - 边界条目（`--date` 输出里的 UNDECIDED）与歧义条目写进 `_data/<d>/filter_decisions.json`（keep/drop），17 用 fuzzy 匹配，标题截断也能对上。
-- 会议只认《CCF 第七版推荐目录》：venue 经常被 Scholar 截成 “Proceedings of the 2026 …”，要靠 DOI 前缀（如 3828523=SOSP、3801927=Middleware、3767308=CIKM、3857366/4=SIGMETRICS）与链接域名（computer.org/.../sc/=SC）映射；映射表在 17 的 `CCF` 里。
+- 会议只认《CCF 第七版推荐目录》：venue 经常被 Scholar 截成 “Proceedings of the 2026 …”，要靠 DOI 前缀（如 3828523=SOSP、3828161=SoCC vol2、3801920=Middleware 工业轨、3844665=CoNEXT、3856347/3856350/3856377=PACMMOD/SIGMOD、3856973/5/9=PACMNET/SIGCOMM、385737x=SIGMETRICS、3767308=CIKM）与链接域名映射；映射表在 17 的 `CCF` 里。
+- 遇到 UNMAPPED（“会议无法确认”）不要直接当不相关丢掉：拿 DOI 去 `api.crossref.org/works/<doi>` 读 `container-title`（OpenAlex 对新会议常为 null），确认后再把前缀补进映射表；本次靠这一招救回 27 篇（SoCC/Middleware/CoNEXT/SIGMOD/SIGCOMM/SIGMETRICS）。workshop（EuroP4、FRECSYS、SC-W 以外的子会）不单独计入 CCF。
 - 过滤后必须重算 01 的分组标题 `## 名称（N 篇）` 并删除空组（`17_filter_apply.py` 的 `regroup()`）；否则会出现 “## AINTEC（1 篇）” 下面没论文。**校验只保留一条“整文件是否自洽”**（`7_validate_docs.py`：表头计数、分组计数、每块有无标题/关键字/介绍/四档框），不要再加长度、数字溯源、旧标签之类的一堆细项——用户明确说只要一条。
+- 周目录只放 00/01/02（review 后多 03/04），不再有 `00-过滤结果.md`：过滤只在一号文件用 2–3 句话交代（各阶段剔了多少、为什么），被剔清单留在 `_data/<d>/{filter_report,rank_report,dedupe_vs_history}.json`。
 - 过滤前原件备份在 `_data/<d>/pre_filter/`；重复条目（同名/截断标题）要 prefix 去重。
 - 过滤后必须同步改写 01/02 表头的「共 N 篇」（`17_filter_apply.py` 已内置），否则正文只剩 23/64 而表头还写 58/85，用户会以为没生效。脚本改写后让用户关掉旧标签页重新打开，别在旧缓冲区 Ctrl+S。
+
+### A2b：LLM 语义预筛（2026-12-19 新增，每周必做）
+
+反例教训：12-19 周我留的 112 篇里用户标了 25 篇“完全不相关”。原因：旧 NB 词典是从 12-05/12-12 学的，那两周“大模型服务/智能体负载”都算相关，且词典里的通用词（调度/推理/缓存/训练/集群）几乎每篇都中，“关键字不在相关方向”这条规则从没触发过。只靠词表追不上用户的尺度，必须加一层语义判断。
+
+```
+python _tools/25_llm_prefilter.py --date <d>       # 按 25 篇一批出 judge_in_N.json
+# 3～6 个子代理并行：只读 title/keywords/intro，按固定 rubric 判 keep/drop → judge_out_N.json
+python _tools/26_apply_judge.py --date <d>         # 集成 + 与 labels 对账；--write-decisions 写进 filter_decisions.json
+python _tools/17_filter_apply.py --date <d>        # 从 pre_filter/ 重放，把 judge 结果落实
+```
+
+rubric（写进子代理任务里）：
+- keep（命中任一）：1) 数据中心/广域传输：RDMA、拥塞控制、丢包恢复、多路径、重路由、负载均衡、光交换；2) 互连/集合通信：AllReduce、并行通信、NVLink/PCIe/CXL、网内聚合、通信卸载、可编程交换机；3) LLM 推理服务：KV/前缀缓存调度、P/D 分离、请求调度批处理、冷启动、弹性扩容带宽、SLO/尾延迟、投机解码、稀疏注意力、卸载；4) MoE 推理；5) 智能体负载的 GPU 服务/集群层。
+- drop（只有明确属于这 8 类才 drop）：A 量化/KV压缩算法/扩散语言模型/模型结构/RL训练/微调算法；B 训练框架/编译器；C K8s 多智能体平台/沙箱装箱/微服务过载/功耗电源/可观测性；D 存储/数据库/键值存储；E 评测/基准；F 编码智能体/硬件文档；G 无线/6G/边缘；H 视频/安全隐私/联邦学习/eBPF。
+- 拿不准就 keep；只读标题+关键字+260 字 intro 即可（不联网，一组 25 篇十几秒完）。
+
+**集成规则**（在 12-19 的 74 篇上穷测）：`drop = judge 说 drop 且 16 规则分 <= 2`。单看 judge 会误伤 18%（会把用户标“弱”的存储/评测/训练类当零类论文剔掉）；加上规则门槛后：提 15/25 的完全不相关（60%），误伤 4/49（8%）。规则单用只有 53%/8%。
+
+- 用户尺度本身跨周有漂移（同样的“键值存储/评测”在 12-05 标弱、在 12-19 标完全不相关），先做到“先提纯后排序”就行，排序仍由 22 把弱的压后。
+- judge 的输出文件名用 `judge*_out_*.json`（`26` 用 glob 读）；judge 子代理快得不正常（3 次 API 调用）不等于没做，拿 labels 对账看 precision/recall。
+- 16 的 DROP 表已根据三周标注扩充（微服务/可观测性/编码智能体/沙箱/功耗电源/扩散语言模型/递归自我改进/视频/数据库/资源定容…）；改词表后把三周 labels 一起重评，`drop-at=-1` 为佳（53% 召回 / 8% 误伤）；仍然无法只靠规则区分“弱 vs 完全”。
+
+## 阶段 A3：用标注学相关性，重筛 + 排序（2026-12 新增，每周都要做）
+
+每周 review 完后把四档标注全当语料，学“什么算相关、什么算完全不相关”，再用它重筛与排序下一周：
+
+```
+python _tools/21_relevance.py --learn 2026-12-05 2026-12-12   # 写 relevance_lexicon.json
+python _tools/22_rank_week.py --date 2026-12-19                # 重筛 + 按强弱重排 01/02
+```
+
+规则（用户原话）：
+- 关键字多数（>=30%）落在学到的“完全不相关方向”词汇 → 剔除；
+- 关键字完全不在学到的相关方向词汇 → 剔除；
+- 剩下的按 NB 分数从强到弱排序，**01 不再按会议分组**（平铺、强的在前），02 同样排序。
+
+- 词典 = 两周五档标注的关键字统计 + `directions.json` 的方向词 + 同义词（大模型服务/LLM服务等）+ 通用系统词兜底；`NEG_EXTRA` 里的词要随标注修正（仅根据关键字判断会误杀新颖命名的论文，如 TimelyRT/Refit）。
+- 这套规则在 240 篇标注上的准确率约 84%，它只能拦下 2/3 的完全不相关；剩下的靠排序把弱论文压到后面，不靠硬剔。
+- 每周序列：A（抓取）→ A2（规则+CCF 过滤）→ 用户 review → A3（重学 + 重筛排序下一周）。
 
 ## 阶段 B：review 后重排（人工触发，顺序不能错）
 
@@ -161,7 +204,9 @@ python _tools/18_filter_report.py --date <d>        # 生成 00-过滤结果.md 
 **方案**：…
 ```
 
+- 同一篇只归**一个**方向（得分最高的那个），不再双归属；`_state.json` 里同一标题只出现一次；跨周重复勾选时取最早那一周。已有页用 `28_rebuild_strict.py` 重排。
 - 勾选框必须在标题正下方：`11_directions.py` 只从那里读。
+- 研究方向条目必须直接拷 03/04 的块（来源/第一作者/通信作者/相关性/关键字/链接 + 背景/问题/现有不足/方案分段），不能从 01/02 拷（只有出处+关键字+单段介绍）；`11_directions.py` 已解析 03/04 块，旧条目用 `27_rebuild_directions.py` 重生成。
 - 介绍 250–500 字（信息不足可短），**只切不改**地拆成 2–4 个带标签的段落，标签只用 背景/问题/现有不足/方案；
   不要「结果」段——用户不关心实验结果，性能数字一律不写；没有这一拍就跳过，拆不干净就保留整段。
 - 不要会议全称、不要全作者大表、不要四要素编号块、不要致谢、不要章节结构。
@@ -209,10 +254,19 @@ _tools/14_probe_fulltext.py   探测全文可得性 → availability.json
 _tools/13_build_reviews.py    终版 03/04（过滤无原文 + 作者/分段介绍）
 _tools/prep_focus_inputs.py   抽出现有介绍，按 26 篇一批供重写
 _tools/apply_focus.py         把重写结果写回 01/02（整段）与 03/04（分段）
+_tools/19_extra_abstracts.py  给 † 块用 OpenAlex/arXiv 补完整摘要 → extra_abstracts.json
+_tools/20_merge_extra.py      用新摘要重写的介绍替换 † 块并去掉 †
+_tools/24_dedupe_history.py    老周补做跨周去重（同标题跳过、更新表头与 00）
+_tools/23_split_from_analysis.py 把 analysis 里的 segments 转成 13 要读的 split/outN.json
+_tools/25_llm_prefilter.py    每周 A2b：出 judge_in_N.json（25 篇/批，title/keywords/intro-260）
+_tools/26_apply_judge.py      A2b：judge 与 16 规则集成（drop 需 judge=drop 且规则分<=2）+ 与 labels 对账
+_tools/21_relevance.py        从已标注周学习相关/不相关词典（→ relevance_lexicon.json）
+_tools/22_rank_week.py        用词典重筛 + 按相关性从强到弱排序（01 平铺无分组）
 _tools/16_classify_week.py    方向规则打分（对上周标签校准）
 _tools/17_filter_apply.py     应用过滤（标签/规则/人工/CCF） + 去重
-_tools/18_filter_report.py    生成 00-过滤结果.md
-_tools/11_directions.py       只收录勾过的论文 → 研究方向/*.md + 索引
+_tools/18_filter_report.py    往 00-本周总览.md 写 2–3 句过滤摘要（不另出 md）
+_tools/11_directions.py       只收录勾过的论文 → 研究方向/*.md + 索引（条目拷自 03/04 块）
+_tools/27_rebuild_directions.py 一次性迁移：把旧的方向页条目从 01/02 版式重建成 03/04 版式
 _data/<date>/{scholar_json,papers3.json,papers_final.json,enrich.json,sources.json,
               intro_input,intro_out,labels.json,availability.json,analysis,split}
 ```
@@ -240,6 +294,10 @@ _data/<date>/{scholar_json,papers3.json,papers_final.json,enrich.json,sources.js
 - 每周任务被取消/中断后，未完成的 `<date>/` 与 `_data/<date>/` 要改名成 `*.incomplete`：`last_completed_run()` 看到 `papers_final.json` 就会把抓取窗口推到次日，漏掉中间几天的邮件。
 - 标题匹配要留**归一化兜底**：Scholar 标题里常带 `\xa0`、`…`，子代理输出的标题与文档标题差一个不可见字符就合并不上（`5_merge_intros.py` 现在先用精确匹配、再走 norm 字典）。
 - 校验「旧标签残留」不能用 `"高度相关" in block`：正文里本来就会出现“两者高度相关”这种句子，会误报 FAIL；只匹配行首的勾选行 `^- \[[ x]\] 高度相关$`。
+- 会议论文大半只有 Scholar 片段（†），该补摘要再 review：`19_extra_abstracts.py` 走 OpenAlex DOI/标题；`†` 是 `5_merge_intros` 合并时才加的，新周只有 sources.json 可查，此时 19 会从未有 abstract 的 paper 标题出发（全量 193 标题能拿到 140）。补齐后先把 abstract 井回 sources.json 再跑 `4_make_intro_inputs`，介绍一次写到位，不用二次重写。拿不到的是 computer.org JS 壳页。arXiv `id_list` 查回来的标题可能是改过名的 v2。
+- 子代理下 arXiv PDF 必须带代理 `curl -x socks5h://127.0.0.1:19828 -L`；不加代理 curl 会直接超时（exit 28），子代理会卡在 download 步不进（12-19 那次卡了 6 分钟还没落盘），不如自己下完直接写 analysis JSON。
+- 子代理写 analysis 时必须逐字沿用输入里的 title（PDF 里的标题可能已经改过名，如 arXiv:2612.15197 原题 UnifiedKV、PDF 改叫 UnifiedSparse）；来源里注明“PDF 标题为 …”。
+- `13_build_reviews.py` 需要 `analysis/batch*.json` 带 `segments`→用 `23_split_from_analysis.py` 转成 `split/out*.json`，否则 13 会按旧切片把分段粘在一起。
 - 全文是准入门槛：没有 `%PDF-` 的论文直接剔除，不留占位。
 - 只带 UA 的请求会被不少出版站点 403；加 `Accept: application/pdf,*/*` 复测一次再判死。
 - 用 `re.split(r"\n(?=### )", text)` 拆块后重拼必须用 `"\n".join(parts)`：分隔符已被消耗，用 `"".join` 会把每个标题粘在上一个段落的句尾；`### ` 子串数不变但行首标题从 64 掉到 54，后续解析全错，检查时要数 `(?m)^### `。

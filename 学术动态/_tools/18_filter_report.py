@@ -1,4 +1,8 @@
-"""Render 00-过滤结果.md from _data/<date>/filter_report.json."""
+"""Put a 2-3 sentence filtering summary into 00-本周总览.md (no separate report file).
+
+Reads _data/<date>/{filter_report,rank_report,dedupe_vs_history}.json when present.
+Usage: python 18_filter_report.py --date 2026-12-19
+"""
 import argparse
 import json
 import os
@@ -7,14 +11,9 @@ from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-CCF_NOTE = """- SC26 / SC26-W → SC（CCF A；workshop 按主会计）
-- SOSP（ACM SIGOPS Annual，DOI 前缀 3828523）→ A
-- SIGCOMM（PACM Networking，DOI 3856979）→ A
-- SIGMETRICS（PACM Measurement and Analysis，DOI 3857366/3857364）→ A
-- MICRO（Proceedings of the 59th ...）→ A
-- NeurIPS → A
-- CCS（SIGSAC）→ A
-- SoCC → B ｜ Middleware（DOI 3801927）→ B ｜ ICSOC → B ｜ CIKM（DOI 3767308）→ B"""
+
+def load(path):
+    return json.load(open(path, encoding="utf-8")) if os.path.exists(path) else None
 
 
 def main():
@@ -23,53 +22,35 @@ def main():
     a = ap.parse_args()
     data = os.path.join(ROOT, "_data", a.date)
     day = os.path.join(ROOT, a.date)
-    r = json.load(open(os.path.join(data, "filter_report.json"), encoding="utf-8"))
 
-    keep = r["keep"]
-    drop = r["drop"]
-    kc = sum(1 for x in keep if x["file"].startswith("01"))
-    ka = sum(1 for x in keep if x["file"].startswith("02"))
-    N = len(keep) + len(drop)
-    c = Counter(re.split(r"[（(]", x["reason"])[0] for x in drop)
+    fr = load(os.path.join(data, "filter_report.json"))
+    rr = load(os.path.join(data, "rank_report.json"))
+    dd = load(os.path.join(data, "dedupe_vs_history.json"))
 
-    L = [f"# 2026-12-12 周报过滤结果", "",
-         f"本周去重 {N} 篇，过滤后保留 **{len(keep)} 篇**（会议 {kc} · arXiv {ka}），过滤 {len(drop)} 篇。", "",
-         "## 过滤规则", "",
-         "1. **方向相关性**：先沿用你上周对同题论文的四档标注（完全不相关→剔除）；其余按关键词规则打分，",
-         "   命中方向词（LLM 服务、KV 缓存、集合通信、并行、RDMA、拥塞控制、数据中心网络、MoE、智能体负载等）加分，",
-         "   命中外围词（联邦学习、隐私、恶意软件、eBPF、卫星/6G、量子、区块链、机器人、聚类、编译器、评测类等）减分；",
-         "   边界条目逐条人工裁决。",
-         "2. **会议质量**：会议论文需在《CCF 第七版推荐目录》内，不在目录里的整篇剔除（arXiv 不适用）。", "",
-         "## 过滤原因分布", ""]
-    for k, v in c.most_common():
-        L.append(f"- {k}：{v} 篇")
-    L += ["", "## 会议认定（CCF 第七版）", "", CCF_NOTE, "",
-          "## 被过滤的论文", "",
-          "| 文件 | 分数 | 标题 | 原因 |", "|---|---|---|---|"]
-    for x in sorted(drop, key=lambda y: (y["file"], y["score"])):
-        L.append(f"| {x['file'][:2]} | {x['score']:+.0f} | {x['title'][:80]} | {x['reason']} |")
+    parts = []
+    if fr:
+        c = Counter(re.split(r"[（(]", x["reason"])[0].strip() for x in fr["drop"])
+        detail = "、".join(f"{k} {v}" for k, v in c.most_common())
+        total = len(fr["keep"]) + len(fr["drop"])
+        parts.append(f"方向+会议过滤：{total} 篇留 {len(fr['keep'])} 篇（剔 {len(fr['drop'])}：{detail}）")
+    if dd and dd.get("dropped"):
+        parts.append(f"跨周去重：剔 {len(dd['dropped'])} 篇（此前周报已出现）")
+    if rr and rr.get("drop"):
+        parts.append(f"按标注学到的相关性重筛：剔 {len(rr['drop'])} 篇")
+    if not parts:
+        print("no filter data, nothing written")
+        return
 
-    L += ["", "## 保留清单", "", f"### 会议（{kc} 篇）", ""]
-    for x in keep:
-        if x["file"].startswith("01"):
-            L.append(f"- {x['title']}")
-    L += ["", f"### arXiv（{ka} 篇）", ""]
-    for x in keep:
-        if x["file"].startswith("02"):
-            L.append(f"- {x['title']}")
-    L += ["", "> 过滤前的原文备份在 `_data/2026-12-12/pre_filter/`；如需恢复某一篇，告诉我标题即可。", ""]
-
-    out = os.path.join(day, "00-过滤结果.md")
-    open(out, "w", encoding="utf-8").write("\n".join(L))
-
-    # refresh the counts line in 00-本周总览.md
+    line = "- 过滤：" + "；".join(parts) + f"。被剔明细在 `_data/{a.date}/` 的 json 里。"
     p = os.path.join(day, "00-本周总览.md")
     s = open(p, encoding="utf-8").read()
-    s = re.sub(r"会议 \d+ · arXiv \d+", f"会议 {kc} · arXiv {ka}", s, count=1)
-    if "00-过滤结果.md" not in s:
-        s = s.replace("## 文件索引\n", "## 文件索引\n\n- `00-过滤结果.md` — 本周过滤规则、被剔除的论文与原因\n")
+    s = re.sub(r"(?m)^- (过滤|跨周去重|排序)：.*\n?", "", s)
+    s = s.replace("- 条目：", line + "\n- 条目：", 1)
+    s = re.sub(r"(?m)^- `00-过滤结果\.md`.*\n?", "", s)
+    s = re.sub(r"（方向 \+ CCF 过滤：[^）]*）", "", s)
+    s = re.sub(r"\n{3,}", "\n\n", s)
     open(p, "w", encoding="utf-8").write(s)
-    print("wrote", out)
+    print("updated", p)
 
 
 if __name__ == "__main__":

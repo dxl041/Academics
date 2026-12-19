@@ -34,11 +34,18 @@ CCF = [
     (r"Service-Oriented|ICSOC", "ICSOC"),
     (r"3767308|International Conference on Information and Knowledge", "CIKM"),
     (r"MICRO|micro26", "MICRO"),
-    (r"3856979|PACM.*Networking", "SIGCOMM"),
+    (r"3856979|3856973|3856975|PACM.*Networking|PACM on Networking", "SIGCOMM"),
+    (r"3828161", "SoCC"),
+    (r"3801920", "Middleware"),
+    (r"3844665|CoNEXT", "CoNEXT"),
+    (r"3856347|3856350|3856377|Management of Data", "SIGMOD"),
+    (r"3857377", "SIGMETRICS"),
+    (r"3860904|3843192|scidar\.kg\.ac\.rs|epstem\.net", None),
     (r"Multidisciplinary", None),
     (r"Future Data and Security", None),
     (r"Asian Internet Engineering", None),
     (r"Intelligent Traffic", None),
+    (r"3858062|21st Asian", None),
 ]
 
 

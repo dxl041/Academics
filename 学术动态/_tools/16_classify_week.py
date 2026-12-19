@@ -31,7 +31,13 @@ ebpf|bpf|卫星|satellite|leo|6g|5g|o-ran|ran|无线|wireless|蜂窝|量子|quan
 bio|基因组|教育|认知|芯片架构|chiplet|noc|处理器设计|simulator|仿真器|近似算法|approximation algorithm|
 理论|theorem|下界|复杂度|形式化|蒸馏|distillation|评测框架|survey|综述|评测|evaluating|characteriz|auto-tuning|自动调优|学习型|learned|
 决策树|decision tree|serverless|无服务器|边缘计算|edge computing|quic|视频|media|
-编译器|compiler|llvm|bitcode|代码生成|code generation|kernel 生成"""
+编译器|compiler|llvm|bitcode|代码生成|code generation|kernel 生成|
+微服务|microservice|可观测性|observability|编码智能体|coding agent|内核验证|验证器|verifier|弹性伸缩|
+图神经网络|云原生|cloud-native|基准评测|依赖图|dependency graph|沙箱|sandbox|装箱|bin packing|
+性能诊断|数据库|database|oltp|htap|功率|功耗|电源|power|扩散语言模型|扩散模型|diffusion llm|
+递归自我改进|self-improvement|硬件文档|视频|异常检测|回滚|rollback|意图驱动|智能体编程|任务分解|
+资源定容|垂直扩缩容|影子模拟|服务引擎编译|维度压缩|键值存储|key-value|线性化|复制协议|replication|
+车联网|车载|汽车|ecu|内存越界|data race|安全漏洞|模型水印|后门"""
 
 
 def pat(s):
