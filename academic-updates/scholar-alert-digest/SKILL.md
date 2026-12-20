@@ -1,7 +1,7 @@
 ---
 name: scholar-alert-digest
 description: "Use when digesting Scholar alert mail. Weekly digests."
-version: 2.1.0
+version: 2.2.0
 author: Hermes Agent
 license: MIT
 platforms: [windows]
@@ -18,25 +18,26 @@ metadata:
 这套东西只做三件事，其余都是细节：
 
 1. **每周收**（阶段 A）：拉取本周 Google Scholar 快讯 → 去重 → 只留会议 + arXiv → 读摘要/引言 → 写中文介绍 → 加四档勾选框，产出 `00/01/02`。
-2. **review 后重排**（阶段 B）：读你勾的四档 → 生成 `03-非常相关` / `04-一般相关` → 探测全文（拿不到原文的剔除）→ 补第一/通信作者 → 按“背景/问题/方案”重写介绍 → 每篇加「收录到研究方向」勾选框。
-3. **再 review 后归档**（阶段 C）：只把勾了「收录」的论文追加到 `研究方向/<方向>.md`，并更新索引；重复运行不会重复收录。
+2. **review 后重排**（阶段 B）：读你勾的四档 → 生成 `03-非常相关` / `04-一般相关` → 探测全文（拿不到原文的剔除）→ 补第一/通信作者 → 按“背景/问题/方案”重写介绍 → 每篇加「需要深度分析」勾选框。
+3. **再 review 后深度分析**（阶段 C）：勾了「需要深度分析」的论文，按 `acadamic-paper-research` skill 在主目录 `D:/Academics/<短名>/` 建目录做完整分析（元数据、逐章中英对照、running_notes、深度分析），不生成 `疑问.md`；并登记到 `D:/Academics/00-深度分析清单.md`（状态：待 review）。是否收录、归哪个方向由用户 review 完目录后在清单里自己定。
 
-两个旁路：
-- **画像校准**：你写的边界疑问（`研究方向/标注待确认.md`）→ 我改标签、调 `directions.json` 的 core/stop 词表，再重跑 2、3。
+旁路：
+- **画像校准**：新一周的四档标注就是画像来源 → 跑 `29_export_lexicon.py` 更新 `学术动态/相关性词典.md`，需要时改 `16_classify_week.py` 词表或 `directions.json`。
 - **需求回写**：流程一变，就改这份 skill 对应那一步，不要另外记。
 
-不做的事：期刊/其他/误报不输出文件；不做逐章翻译与深度 critique（那是 `acadamic-paper-research`）。
+不做的事：期刊/其他/误报不输出文件；不自动把论文归研究方向（研究方向页已废）；逐章中译与深度分析只对勾了「需要深度分析」的论文做，走 `acadamic-paper-research`。
 
 把 `scholaralerts-noreply@google.com` 的推送流变成每周一份清单：会议论文、arXiv 论文，以及 review 之后圈出的
-「非常相关 / 一般相关」两档论文（作者 + 重写的中文介绍），再把勾选过的论文累积到按研究方向维护的动态列表里。
+「非常相关 / 一般相关」两档论文（作者 + 重写的中文介绍）；你勾了「需要深度分析」的才转入主目录精读。
 
 只用 **会议 + arXiv**。期刊视为低价值直接过滤；其他（专利/学位论文）与同名作者误报只计数、不出文件。
 
 ## 何时使用
 
 - 「整理本周谷歌学术推送」「看看学术快讯」「digest my scholar alerts」
-- 用户 review 完 01/02 之后：「帮我总结标注」「更新研究方向」「分析这些论文」
-- 用户回答 `研究方向/标注待确认.md` 里的问题之后
+- 用户 review 完 01/02 之后：「帮我总结标注」「分析这些论文」
+- 用户 review 完 03/04 勾了「需要深度分析」之后（阶段 C，转入主目录精读）
+- 用户问「这周有没有要深度分析的」或要更新 `相关性词典.md` 时
 
 ## 环境（本机已配好）
 
@@ -173,7 +174,7 @@ python _tools/22_rank_week.py --date 2026-12-19                # 重筛 + 按强
 1. **收标注**：`python _tools/10_collect_labels.py --date <d>` 解析 01/02 的 `- [x]`，写 `_data/<d>/labels.json`，
    打印四档计数，并列出 01/02 里漏标的论文。
 2. **首版 03/04**：`python _tools/12_high_relevance.py --date <d>` 生成
-   `03-非常相关论文.md` / `04-一般相关论文.md`，每篇标题下带 `- [ ] 收录到研究方向` / `- [ ] 不收录`。
+   `03-非常相关论文.md` / `04-一般相关论文.md`，每篇标题下带 `- [ ] 需要深度分析` / `- [ ] 暂不深度分析`。
 3. **全文探测**：`python _tools/14_probe_fulltext.py --date <d>` —— 逐篇请求链接，只有 `%PDF-` 才算拿到，结果写
    `_data/<d>/availability.json`；请求头带浏览器 UA **和** `Accept: application/pdf,*/*`（只带 UA 会把公开 PDF 误判成 403，
    TENURE 就这样被误杀过）。若某篇明显有公开版本却被判死，手工复测一次再下结论。
@@ -182,15 +183,15 @@ python _tools/22_rank_week.py --date 2026-12-19                # 重筛 + 按强
    返回 JSON `{title, source, first_author, corr_author, intro}`。
 5. **重写 03/04**：`python _tools/13_build_reviews.py --date <d>`（按 availability 过滤并写入分析）。
 
-顺序错了会静默失败：13 是重建文件，会抹掉已经勾好的「收录」——B 是勾选前最后一步，C 之后不要再跑 13；12/13 重跑也会重置勾选框。
-阶段 B 到此交付；C 要等你勾完「收录」。
+顺序错了会静默失败：13 是重建文件，会抹掉已经勾好的「需要深度分析」——B 是勾选前最后一步，C 之后不要再跑 13；12/13 重跑也会重置勾选框。
+阶段 B 到此交付；C 要等你勾完「需要深度分析」。
 
 ### 03/04 的单篇格式
 
 ```
 ### <完整标题>
-- [ ] 收录到研究方向
-- [ ] 不收录
+- [ ] 需要深度分析
+- [ ] 暂不深度分析
 
 - 来源：HotNets'26            （只写会议简写；无会议信息写 arXiv:2611.32057）
 - 第一作者：Arjun Devraj（康奈尔大学）
@@ -204,40 +205,35 @@ python _tools/22_rank_week.py --date 2026-12-19                # 重筛 + 按强
 **方案**：…
 ```
 
-- 同一篇只归**一个**方向（得分最高的那个），不再双归属；`_state.json` 里同一标题只出现一次；跨周重复勾选时取最早那一周。已有页用 `28_rebuild_strict.py` 重排。
-- 勾选框必须在标题正下方：`11_directions.py` 只从那里读。
-- 研究方向条目必须直接拷 03/04 的块（来源/第一作者/通信作者/相关性/关键字/链接 + 背景/问题/现有不足/方案分段），不能从 01/02 拷（只有出处+关键字+单段介绍）；`11_directions.py` 已解析 03/04 块，旧条目用 `27_rebuild_directions.py` 重生成。
+- 勾选框必须在标题正下方：阶段 C 的读取脚本只从那里读。
 - 介绍 250–500 字（信息不足可短），**只切不改**地拆成 2–4 个带标签的段落，标签只用 背景/问题/现有不足/方案；
   不要「结果」段——用户不关心实验结果，性能数字一律不写；没有这一拍就跳过，拆不干净就保留整段。
 - 不要会议全称、不要全作者大表、不要四要素编号块、不要致谢、不要章节结构。
 - `acadamic-paper-research` 只借语气与取舍，不要整套 Phase 2 模板。
 
-## 阶段 C：勾「收录」后归档（人工触发）
+## 阶段 C：勾「需要深度分析」后，直接深度分析 + 更新清单（人工触发）
 
-你读完 03/04 并勾了「收录到研究方向」之后：
+用户说 03/04 已 review 完（也就是勾完了「需要深度分析」）后，**不用再等二次确认**，直接做：
+
+1. 读 03/04 里 `- [x] 需要深度分析` 的条目（没勾的不动）；
+2. 对每篇按 `acadamic-paper-research` skill 在 `D:/Academics/<短名>/` 建目录：`<短名>.pdf`、`running_notes.md`、`.pages/`（fulltext.txt、page_NN.txt、译文_中英对照.md）。**不自动生成 `疑问.md`**；批处理模式一次做完（元数据 → 逐章中英对照 → running_notes 精炼 → 深度分析 3 条），不逐章停下来等确认；
+3. 跑 `python _tools/30_update_depth_list.py` 重建 `D:/Academics/00-深度分析清单.md`：四列 **收录时间 | 论文标题 | 来源 | 是否已归类**；只列各周 03/04 里勾了「需要深度分析」（旧周勾「收录到研究方向」也算）的条目，同一标题只留最早一行。**「是否已归类」的语义 = 用户是否已 review 完这篇的深度分析结果并决定归类到某研究方向**（不是 03/04 的勾）；默认 否，用户自己改成 是，脚本重跑会保留已有的 是；不加分析状态/review 状态/收录方向等列。
+
+- 清单只记事实（收录时间/标题/来源）+ 用户自定的是否收录；不加分析状态、review 状态、收录方向等列（用户明确说过太复杂）；是否收录由用户在 md 里直接改 是/否，脚本只保留、不推断。
+- `学术动态/研究方向/` 已删除，不再自动归档；`11_directions.py` / `27_rebuild_directions.py` / `28_rebuild_strict.py` 均已删除。
+- 03/04 旧周（如 12-12、12-19）勾选框还是旧的「收录到研究方向」文字，属历史存档，不回头改；30 对两种勾法都认。
+- 12-12、12-19 里旧勾选的 7 篇已迁入清单（是=是），尚未做深度分析；以后回头看清单就能看出哪些标了是但主目录还没建目录（30 会打印 `ticked but no main-dir folder yet`）。
+
+## 相关性词典（给每周整理参考）
+
+`学术动态/相关性词典.md` 从三周及以后的四档标注里学出：5 个方向定义 + 核心词、正向关键词、负向关键词、明确剔除的 8 类主题、每周怎么用。每周收完标注后跑：
 
 ```
-python _tools/11_directions.py --date <d>
+python _tools/29_export_lexicon.py     # 重生成 相关性词典.md
 ```
 
-- 只读 03/04 里 `- [x] 收录到研究方向` 的条目，没勾的一律不进；同一天重跑输出 `0 new`。
-- 方向页的条目会带**完整中文介绍**（`lead()` 上限 900 字，实际就是整段）；别再截成 170 字，那样只剩背景、把「方案」砍掉了。
-- 归属由 `directions.json` 打分决定（可落 1–2 个方向），每篇只记录一次。
-
-### 研究方向
-
-- 配置 `_tools/directions.json`：每个方向 `{slug, name, desc, patterns, core}` + 全局 `stop` 词表（隐私/安全/仿真/区块链/agent 应用等）。
-- 方向口径要对齐用户语义：`moe-and-parallelism` 只收**推理侧**（core 必须命中 `moe 推理/moe inference/专家并行/专家卸载`），单纯提一句 MoE 的训练类论文归 `interconnect-collectives`，不要双挂。
-- 打分：标题 + 关键字 + 介绍里命中 `core` 记 3 分、`patterns` 记 1 分；命中 `stop` 直接丢弃；每篇最多归 2 个方向。
-- 状态 `研究方向/_state.json` 记录已收录标题，保证追加幂等（同日期重跑输出 0 new）。
-- 索引 `研究方向/00-索引.md` 由脚本重写：方向、累计篇数、最近更新。
-
-### 标注待确认
-
-把需要澄清的边界写成 `研究方向/标注待确认.md`，**每节自带材料**：标题、标注、出处、关键字、完整中文介绍，
-末尾留一空行 `你的回答：`。用户会在文件里直接作答；不要只报标题让他回忆。
-拿到回答后按**改标签**处理：翻转 01/02 里的 `- [x]`，重跑 10 → 12 → 14 → 13，再删方向页与 `_state.json` 重跑 11。
-判断性的改动（例如用户说「非常相关或一般靠前」）要明确指出自己选了哪个，便于他一句话否决。
+- 它与 `16_classify_week.py`（规则词表）、`25/26`（LLM 预筛 rubric）、`21/22`（排序词典）共用同一口径；用户说明边界要改时，先改词典正文对应的口径，再同步脚本。
+- 词典只是参考口径，不下最终判定；真正剔除靠规则+预筛、排序靠 NB 分数。
 
 ## 数据与脚本
 
@@ -245,11 +241,10 @@ python _tools/11_directions.py --date <d>
 _tools/weekly.py              抓取+解析+分类+补出处+抓摘要/引言+渲染 00/01/02
 _tools/4_make_intro_inputs.py 生成简介批次输入（读 sources.json）
 _tools/5_merge_intros.py      把子代理产出合并进 01/02
-_tools/6_validate_intros.py   批次级检查
 _tools/7_validate_docs.py     唯一的文档检查：整文件自洽（共N篇/分组计数/每块结构）
 _tools/8_add_labels.py        四档勾选框（保留已勾，旧「高度相关」→ 非常相关）
 _tools/10_collect_labels.py   读回四档标注 → labels.json
-_tools/12_high_relevance.py   首版 03/04（含「收录」勾选框）
+_tools/12_high_relevance.py   首版 03/04（含「需要深度分析」勾选框）
 _tools/14_probe_fulltext.py   探测全文可得性 → availability.json
 _tools/13_build_reviews.py    终版 03/04（过滤无原文 + 作者/分段介绍）
 _tools/prep_focus_inputs.py   抽出现有介绍，按 26 篇一批供重写
@@ -265,8 +260,8 @@ _tools/22_rank_week.py        用词典重筛 + 按相关性从强到弱排序�
 _tools/16_classify_week.py    方向规则打分（对上周标签校准）
 _tools/17_filter_apply.py     应用过滤（标签/规则/人工/CCF） + 去重
 _tools/18_filter_report.py    往 00-本周总览.md 写 2–3 句过滤摘要（不另出 md）
-_tools/11_directions.py       只收录勾过的论文 → 研究方向/*.md + 索引（条目拷自 03/04 块）
-_tools/27_rebuild_directions.py 一次性迁移：把旧的方向页条目从 01/02 版式重建成 03/04 版式
+_tools/29_export_lexicon.py   从各周 labels.json 生成 学术动态/相关性词典.md
+_tools/30_update_depth_list.py 从各周 03/04 重建主目录 00-深度分析清单.md（收录时间|论文标题|来源|是否收录）
 _data/<date>/{scholar_json,papers3.json,papers_final.json,enrich.json,sources.json,
               intro_input,intro_out,labels.json,availability.json,analysis,split}
 ```
@@ -289,7 +284,7 @@ _data/<date>/{scholar_json,papers3.json,papers_final.json,enrich.json,sources.js
 - 重命名库根目录要多点同步：每个脚本的 `ROOT`、cron 的 `workdir` 与 prompt 内路径、本 skill 里的路径。
 - 标签写入器必须先记住哪一档被勾选再重写整组，纯删除重插会把一整周的标注清掉。
 - 文档处理脚本用**白名单**（只 01/02），不要「除 00 以外所有 md」：03/04 也是 md，会被误校验、被注入第二组勾选框，更隐蔽的是 `10_collect_labels.py` 曾用 `0[1-4]-*.md`，把 03/04 同名条目的 label 覆盖成空值——27 篇突然变「未标注」、四档计数全部偏少。凡读周文档的脚本一律写 `0[12]-*.md`。
-- 重建 03/04 会用 labels 覆盖文件，**抹掉「收录到研究方向」的勾**；这是独立于四档的标注，别处没有备份。能先读现文件就回填，实在要重建就明确告诉用户哪些需要重点。
+- 重建 03/04 会用 labels 覆盖文件，**抹掉「需要深度分析」的勾**；这是独立于四档的标注，别处没有备份。能先读现文件就回填，实在要重建就明确告诉用户哪些需要重点。
 - `build_sources()` 在代理受限时会卡在下载 PDF：一次跑到 20/89 就断，智能体会反复重跑 `weekly.py`，一小时无产出。抽引言超过约 10 分钟还没跑完，就改用 `--no-intro` 先出稿（介绍标 †），下次再补；不要让它自己重试超过两次。
 - 每周任务被取消/中断后，未完成的 `<date>/` 与 `_data/<date>/` 要改名成 `*.incomplete`：`last_completed_run()` 看到 `papers_final.json` 就会把抓取窗口推到次日，漏掉中间几天的邮件。
 - 标题匹配要留**归一化兜底**：Scholar 标题里常带 `\xa0`、`…`，子代理输出的标题与文档标题差一个不可见字符就合并不上（`5_merge_intros.py` 现在先用精确匹配、再走 norm 字典）。
@@ -316,7 +311,8 @@ _data/<date>/{scholar_json,papers3.json,papers_final.json,enrich.json,sources.js
 - 03/04 只包含**确实下载到全文**的论文；标题在 labels 里但不在 03/04 中的，应当是探测失败的，不是漏做。
 - 03/04 每篇：来源简写、第一作者、通信作者+课题组、关键字、链接、分段介绍（背景/问题/现有不足/方案，不带结果与性能数字）；没有致谢/章节结构/全作者表。
 - 同一篇论文不会同时出现在两个分类文件里。
-- `11_directions.py` 幂等：同日期二次运行每个方向都 `0 new`，方向页每个日期只有一节。
+- 阶段 C 后：`D:/Academics/00-深度分析清单.md` 由 `30_update_depth_list.py` 重建，四列（收录时间|论文标题|来源|是否收录），无重复标题；勾了是的都有主目录文件夹（否则 30 会列出 `ticked but no main-dir folder yet`）。
+- `29_export_lexicon.py` 重跑后 相关性词典.md 的标注统计与 `_data/*/labels.json` 一致。
 
 细节参考：`references/interest-profile.md`（标注体系、兴趣画像、方向维护、矛盾审计）与
 `references/venue-metadata.md`（出处补全的来源与字段）。

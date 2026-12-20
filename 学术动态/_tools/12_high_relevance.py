@@ -43,12 +43,12 @@ def main():
         head = "本周非常相关论文" if label == "非常相关" else "本周一般相关论文"
         body = [f"# {head}（{a.date}）", ""]
         body += [f"共 {len(items)} 篇，只收你标为「{label}」的条目。",
-                 "每篇标题下有一组勾选框：读完后勾「收录到研究方向」，我才把它写进 "
-                 "`研究方向/<方向>.md`；不勾默认不收录。", ""]
+                 "每篇标题下有一组勾选框：读完后勾「需要深度分析」，我会按学术论文分析流程在主目录 "
+                 "建目录并写 running_notes.md；不勾默认不深度分析。", ""]
         for t, v in items:
             d = direction_of(t, v["keywords"], v["intro"])
             body.append(f"### {t}")
-            body += ["- [ ] 收录到研究方向", "- [ ] 不收录", ""]
+            body += ["- [ ] 需要深度分析", "- [ ] 暂不深度分析", ""]
             if v["venue"]:
                 body.append(f"- 出处：{v['venue']}")
             if d:

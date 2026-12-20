@@ -1,7 +1,7 @@
 """Rebuild 03/04: the high-relevance documents, analysis included.
 
 Each paper gets, under its heading:
-  - 收录到研究方向 / 不收录 checkbox pair   (read back by 11_directions.py)
+  - 需要深度分析 / 暂不深度分析 checkbox pair
   - 来源（会议简写或 arXiv 编号）、第一作者、通信作者+课题组、关键字、链接
   - 依据全文重写的中文介绍（背景 → 问题 → 做法 → 关键结果）
 
@@ -51,11 +51,11 @@ def main():
                        key=lambda x: x[0].lower())
         missing = [t for t, _ in items if key(t) not in analysis]
         L = [f"# {title}（{a.date}）", "",
-             f"共 {len(items)} 篇。标题下勾「收录到研究方向」，我才会把它写进 `研究方向/<方向>.md`；不勾默认不收录。", ""]
+             f"共 {len(items)} 篇。标题下勾「需要深度分析」，我会按学术论文分析流程在主目录建目录并写 running_notes.md；不勾默认不深度分析。", ""]
         for t, v in items:
             e = analysis.get(key(t), {})
             L.append(f"### {t}")
-            L += ["- [ ] 收录到研究方向", "- [ ] 不收录", ""]
+            L += ["- [ ] 需要深度分析", "- [ ] 暂不深度分析", ""]
             if e.get("source") or v["venue"]:
                 L.append(f"- 来源：{e.get('source') or v['venue']}")
             if e.get("first_author"):

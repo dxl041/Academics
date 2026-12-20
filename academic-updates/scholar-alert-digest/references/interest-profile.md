@@ -4,6 +4,14 @@ How the weekly digest learns what the user actually works on, and how that knowl
 ranking, annotation and filtering. Load this when the task is "prioritize / filter / learn from"
 the digest rather than "generate another week".
 
+> **2026-12 最新口径（以此为准）**：03/04 标题下的勾选框已改为 `- [ ] 需要深度分析` / `- [ ] 暂不深度分析`；
+> 勾了的论文在阶段 C 按 `acadamic-paper-research` 在主目录 `D:/Academics/<短名>/` 建目录做完整深度分析
+> （不生成 `疑问.md`），并登记到 `D:/Academics/00-深度分析清单.md`（review 状态=待 review）；是否收录、
+> 归哪个研究方向由用户 review 完目录后自己定。`学术动态/研究方向/` 整个目录（方向页、`_state.json`、
+> `00-索引.md`、`标注待确认.md`）与 `11_directions.py` / `27_rebuild_directions.py` / `28_rebuild_strict.py`
+> 均已删除。每周学到的相关性口径另见 `学术动态/相关性词典.md`（`29_export_lexicon.py` 从 labels 生成）。
+> 下文涉及 `研究方向/`、`11_directions`、`收录到研究方向`、`标注待确认` 的段落属历史记录，不再执行。
+
 ## Why keyword rules alone fail
 
 A digest of ~300 papers is dominated by LLM / network / cache vocabulary, so a naive
@@ -107,13 +115,12 @@ Run after the user ticks the four tiers: two files per week, 非常相关 and �
 venue, direction tag, keywords, full Chinese intro and link. `相关性弱` / `完全不相关` / unticked
 papers stay out; journals are never rendered.
 
-**Each heading carries a two-option gate** (`- [ ] 收录到研究方向` / `- [ ] 不收录`) directly under the
-title. Nothing enters `研究方向/` without a tick — the first version filed every non-journal paper and
-the user rejected it ("没必要把本周所有论文都收录进来"). Keep the pair directly under `### <title>` so
-the reader meets it before the metadata bullets. Note that `12_high_relevance.py` and `13_build_reviews.py`
-rebuild the files from `labels.json`, so a rebuild **does** drop existing ticks — run 13 before the user
-ticks 收录, and if you must rebuild afterwards, re-emit every `- [x] 收录到研究方向` you can still see in
-the old file.
+**Each heading carries a two-option gate** (`- [ ] 需要深度分析` / `- [ ] 暂不深度分析`) directly under the
+title. A tick means: next stage does the full deep analysis in the main repo and logs it in
+`D:/Academics/00-深度分析清单.md`; unticked means it stays in the weekly digest only. Keep the pair directly
+under `### <title>` so the reader meets it before the metadata bullets. `12_high_relevance.py` and
+`13_build_reviews.py` rebuild the files from `labels.json`, so a rebuild drops existing ticks — run 13
+before the user ticks 深度分析, and re-emit every `- [x] 需要深度分析` you can still see if you must rebuild.
 
 ## Analysis lives inside 03/04 (implemented: `13_build_reviews.py`)
 
@@ -124,8 +131,8 @@ Per paper, in this order:
 
 ```
 ### <完整标题>
-- [ ] 收录到研究方向
-- [ ] 不收录
+- [ ] 需要深度分析
+- [ ] 暂不深度分析
 
 - 来源：<会议简写，如 HotNets'26；无会议信息写 arXiv:2611.32057>
 - 第一作者：<英文名（单位中文名）>
@@ -154,7 +161,7 @@ What the user actually reads is 背景 → 问题 → 方案; experiment results
 deployment scale when they explain why the problem matters.
 
 What NOT to emit: the full proceedings name, an all-authors table, 四要素 1–4, 致谢与资助, 章节结构. The
-checkbox pair must sit directly under the heading — `11_directions.py` only reads ticks from there.
+checkbox pair must sit directly under the heading — the stage-C reader only reads ticks from there.
 
 **Full text is the admission ticket.** Probe each 非常/一般 paper's link once and cache
 `{title, label, link, pdf}` in `_data/<d>/availability.json`; only `%PDF-` responses count. Papers with no
@@ -175,88 +182,32 @@ keyed by title: `{label, venue, keywords, intro, file, tag}`, with `label: ""` f
 papers. It prints per-tier counts. Run it only when the user says they finished reviewing, and
 report the unticked ones — a paper silently missing a tick looks like a negative sample later.
 
-## Applying the user's written answers
+## 深度分析：主目录精读 + 清单（阶段 C，2026-12）
 
-The user answers the boundary questions inline in `研究方向/标注待确认.md` (`你的回答：…`). Treat those
-answers as label edits, not as prose to summarise:
-
-1. Read the file and turn each answer into `{title → new tier}`; if the answer is ambiguous ("非常相关 or
-top of 一般相关"), pick one, and say in the reply which one you picked so it can be vetoed in one line.
-2. Flip the checkbox lines in 01/02 directly: tick the corrected tier, untick every other tier in that
-block, leave the intro untouched. Never rewrite a whole block by hand — the intros are long and easy to
-corrupt.
-3. Re-run `10_collect_labels.py` → `12_high_relevance.py` → `13_build_reviews.py` so 03/04 and the counts reflect
-   the fix (13 restores the author/intro analysis after 12's one-sentence first cut).
-4. Delete `研究方向/<slug>.md` + `_state.json` and re-run `11_directions.py`: the ledger is append-only, so
-without the reset a corrected paper keeps its old tier position and old membership.
-5. Re-run `7_validate_docs.py`; blocked checkboxes or a block with two ticks show up there.
-
-Keep the questions paper-scoped with the full Chinese intro attached — the user reviews the answers days
-later and cannot map a bare title back to a paper.
-
-## Research directions (implemented: `11_directions.py` + `_tools/directions.json`)
-
-Each direction keeps one continuously updated digest under `学术动态/研究方向/`:
+勾了「需要深度分析」的论文不再归研究方向，而是转入主目录 `D:/Academics/<短名>/`：
 
 ```
-研究方向/00-索引.md          # table: direction | total papers | last week
-研究方向/<slug>.md           # "## <date>（新增 N 篇）" sections, newest appended
-研究方向/_state.json         # {slug: [titles]}; the dedupe ledger
+<短名>/<短名>.pdf, running_notes.md, .pages/{fulltext.txt,page_NN.txt,译文_中英对照.md}
 ```
 
-Config shape per direction: `{slug, name, desc, patterns[], core[]}`. Assignment rule:
+（不自动生成 `疑问.md`——那是用户自己 review 时的随笔。）按 `acadamic-paper-research` skill 全流程批处理，
+完成后在 `D:/Academics/00-深度分析清单.md` 追加一行：论文｜目录｜来源｜加入日期｜分析状态｜review 状态｜
+收录方向｜入方向页｜备注，并在 `running_notes.md` 头部写一行状态。是否收录、归哪个方向由用户决定，不自动归类。
 
-- **only papers whose 收录 box is ticked in 03/04 are admitted** — the tick is the sole admission
-  signal; a 非常相关 label alone is not enough, and unticked papers are not "undecided", they are out;
-- a **core** hit puts the paper in that direction outright;
-- otherwise it needs ≥3 plain `patterns` hits, to stop generic vocabulary from absorbing the corpus;
-- at most two directions per paper, highest score first, `stop[]` (satellite, quantum, video analytics,
-  UAV, climate…) rejects the paper up front;
-- `完全不相关` papers are never written into a direction file — they are counted only;
-- journals (`cat == "journal"`) and noise are skipped too: the user treats journals as low-value, so they must
-  not inflate a direction's running list even though classification still counts them.
+**方向口径（仍用于 LLM 预筛 rubric / directions.json）**：数据中心网络与传输 / AI 集群互联与集合通信 /
+LLM 推理服务系统 / Agent 负载与长上下文服务 / MoE 与并行推理；选择标准是「贴近集群基础设施与交换硬件」——
+KV 缓存调度在范围内，KV 隐私/侧信道/内存安全检查不在；Agent 只看对 infra 的负载需求；区块链、网络仿真器、
+卫星/LEO、量子、UAV/IoV、联邦学习/差分隐私、视频分析都在范围外（`directions.json` 的 `stop[]`）。
 
-Set the direction list from the labels, not from the field in general. For this user the stable set is
-数据中心网络与传输 / AI 集群互联与集合通信 / LLM 推理服务系统 / Agent 负载与长上下文服务 / MoE 与并行推理,
-and 非常相关 concentrates in the first two: RDMA, congestion control, in-network assistance, collectives,
-tensor parallelism; LLM serving is a secondary interest (mostly 一般/弱); agent papers are interesting as a
-*workload* for serving systems, not as agents applied to other domains.
-
-The actual selection criterion he stated is **proximity to cluster infrastructure and switch hardware** — he
-builds switches and needs to track what the layer above will demand. That cuts across topic labels:
-
-- KV-cache *scheduling* is in (it changes cluster memory/bandwidth needs); KV-cache privacy, side channels,
-  memory-safety checkers and checkpoint management are out.
-- Agent systems are in only for what the workload asks of the infra (workflow scheduling, dependency-aware
-  transport, long-context traffic); agents used to solve quantum compilation / robotics / kernel verification are out.
-- Measurement and auto-tuning papers are downweighted even on a hot system; design papers that change
-  communication or parallelism stay in.
-- Out of field entirely: blockchain, network simulators (even RDMA ones), satellite/LEO, quantum, UAV/IoV,
-  federated learning and differential privacy.
-
-Keep those as `stop[]` entries so a paper about congestion control in a blockchain or a flow-level simulator
-never lands in a direction file.
-
-Pitfalls that cost iterations here:
-
-- Generic patterns (`调度`, `scheduling`, `batch`, `serving`) match half the digest — one direction grabbed
-  115 of 286 papers and pulled in a collectives paper. Put such words in `patterns` only, never in `core`,
-  and check the per-direction counts before believing the split.
-- Truncate the stored intro on a sentence boundary (`。`), not at a fixed character count, or the running
-  digest stores paragraphs that stop mid-clause.
-- Re-running must be append-only: the `_state.json` ledger makes a second run report `0 new`. Verify that
-  explicitly; a direction file that grows on every rerun is useless as a history.
-- The ledger cuts both ways: after the user corrects a label, an append-only rerun keeps the paper in the
-  direction and tier position it first landed in. To apply corrections, delete `研究方向/<slug>.md` and
-  `_state.json` and regenerate the whole set — cheap while only one or two weeks exist, and the only way the
-  tier order inside a week reflects the final labels.
+每周从标注学到的相关性口径写在 `学术动态/相关性词典.md`（`_tools/29_export_lexicon.py` 重生成）：
+正向关键词、负向关键词、8 类明确剔除主题、过滤/排序怎么用。
 
 ## Narrow slices: no separate file
 
 An agent-workflow slice (`06-Agent工作流.md`) was tried and retired — agent work is already one of the
 research directions, so a second weekly file duplicated it. Keep slice-specific filtering rules (agent term
 in title/keywords, LLM anchor, RL/MARL and UAV/IoV/video-analytics exclusions) for when a one-off slice is
-asked for, but write it under `研究方向/` or produce it once on request, never as a standing weekly artifact.
+asked for, but produce it once on request, never as a standing weekly artifact.
 
 ## Contradiction audit (do this before trusting any weighting)
 
@@ -267,8 +218,7 @@ Two cheap passes over `labels.json`:
 2. **Nearest-positive similarity** — for each 弱/完全不相关 paper, the highest Jaccard overlap (title +
    keywords) against a 非常/一般 paper; surface the top ~10 pairs.
 
-Write the findings to `研究方向/标注待确认.md` as paper pairs + one question each, then ask the user by
-number in chat. Do not adjust weights, relabel, or drop papers from the audit — the answers are what make
+Write the findings as paper pairs + one question each and ask the user by number in chat (the old `标注待确认.md` file is gone). Do not adjust weights, relabel, or drop papers from the audit — the answers are what make
 next week's ranking better.
 
 ## Still to build
